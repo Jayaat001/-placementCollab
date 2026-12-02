@@ -51,6 +51,12 @@ describe("GET /api/admin/overview", () => {
       resumes: 1,
       placementResources: 1,
       learningTopics: 1,
+      jobs: 0,
+      openJobs: 0,
+      applications: 0,
+      practiceSets: 0,
+      practiceAttempts: 0,
+      applicationsByStatus: { Applied: 0, Shortlisted: 0, Interview: 0, Selected: 0, Rejected: 0, Withdrawn: 0 },
     });
   });
 });
@@ -89,6 +95,7 @@ describe("GET /api/admin/analytics", () => {
       { module: "Resume", count: 1 },
       { module: "Learning", count: 0 },
       { module: "Placement", count: 1 },
+      { module: "Practice", count: 0 },
     ]);
 
     expect(d.dailyActivity).toHaveLength(30);

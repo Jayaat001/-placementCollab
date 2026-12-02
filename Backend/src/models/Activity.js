@@ -8,6 +8,8 @@ const ACTIVITY_TYPES = [
   "learning_completed",
   "resume_saved",
   "placement_updated",
+  "practice_completed",
+  "application_updated", // v3: logged for the student when a recruiter changes their status
 ];
 
 const activitySchema = new mongoose.Schema(

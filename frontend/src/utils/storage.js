@@ -4,8 +4,11 @@ export const STORAGE_KEYS = {
   token: "token",
   user: "user",
   sidebarCollapsed: "ui.sidebarCollapsed",
+  applicationsView: "ui.applicationsView",
   resumeDraft: "resume.draft",
   recentlyViewed: "user.recentlyViewed",
+  updatesLastSeen: "ui.updatesLastSeen",
+  dsaLanguage: "ui.dsaLanguage",
 };
 
 export const readJSON = (key, fallback = null) => {
@@ -37,8 +40,11 @@ export const removeKey = (key) => {
 /** Clear local UI preferences / caches (never the session). */
 export const clearLocalPreferences = () => {
   removeKey(STORAGE_KEYS.sidebarCollapsed);
+  removeKey(STORAGE_KEYS.applicationsView);
   removeKey(STORAGE_KEYS.resumeDraft);
   removeKey(STORAGE_KEYS.recentlyViewed);
+  removeKey(STORAGE_KEYS.updatesLastSeen);
+  removeKey(STORAGE_KEYS.dsaLanguage);
 };
 
 const MAX_RECENT = 6;

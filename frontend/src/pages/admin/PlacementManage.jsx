@@ -7,7 +7,7 @@ import { PLACEMENT_CATEGORIES, placementCategoryLabel } from "../../utils/format
 export default function PlacementManage() {
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="Admin" title="Placement resources" description="Manage the placement preparation resources and sample company data shown to students and general users." />
+      <PageHeader eyebrow="Content" title="Placement resources" description="Manage the placement preparation resources and sample company data shown to students and general users." />
       <CrudManager
         entityName="Resource"
         service={placementResourcesAdmin}

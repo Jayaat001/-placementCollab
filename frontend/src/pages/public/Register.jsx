@@ -68,7 +68,7 @@ export default function Register() {
   return (
     <AuthCard title="Create your account" subtitle="Start organising your career preparation in minutes.">
       {formError && (
-        <p role="alert" className="mb-4 flex items-center gap-2 rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-700">
+        <p role="alert" className="mb-4 flex items-center gap-2 rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-700 ring-1 ring-inset ring-red-200">
           <AlertCircle aria-hidden="true" size={16} /> {formError}
         </p>
       )}
@@ -88,7 +88,7 @@ export default function Register() {
                 <label
                   key={value}
                   className={`flex cursor-pointer gap-3 rounded-xl border p-3 transition-colors focus-within:ring-2 focus-within:ring-primary ${
-                    checked ? "border-primary bg-primary-50" : "border-slate-200 hover:border-slate-300"
+                    checked ? "border-primary bg-primary-50 ring-1 ring-primary" : "border-line-strong hover:border-slate-400"
                   }`}
                 >
                   <input type="radio" name="role" value={value} checked={checked} onChange={set("role")} className="sr-only" />
@@ -103,7 +103,7 @@ export default function Register() {
           </div>
           {errors.role && <p className="field-error">{errors.role}</p>}
         </fieldset>
-        <button type="submit" className="btn-primary w-full py-2.5" disabled={submitting}>
+        <button type="submit" className="btn-primary w-full py-2.5 text-[15px]" disabled={submitting}>
           {submitting ? <Spinner size={16} label="Creating account" className="[&_svg]:text-white" /> : <UserPlus aria-hidden="true" size={16} />}
           {submitting ? "Creating account…" : "Create account"}
         </button>

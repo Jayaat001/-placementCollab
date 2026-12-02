@@ -42,7 +42,7 @@ export default function Progress() {
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="My progress" title="Progress analytics" description="Topic-wise DSA completion, interview preparation, weekly activity, resume and placement progress." />
+      <PageHeader eyebrow="Overview" title="Progress analytics" description="Topic-wise DSA completion, interview preparation, weekly activity, resume and placement progress." />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
         <StatCard icon={Target} label="Placement readiness" value={`${dash.readiness ?? 0}%`} />

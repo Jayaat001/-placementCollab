@@ -27,7 +27,7 @@ describe("GET /api/dashboard/student", () => {
       interview: { completed: 0, total: 0 },
       learning: { completed: 0, total: 0 },
       resumeCompletion: 0,
-      placement: { tracked: 0, byStatus: { Saved: 0, Applied: 0, Interview: 0, Selected: 0, Rejected: 0 } },
+      placement: { tracked: 0, byStatus: { Saved: 0, Applied: 0, Shortlisted: 0, Interview: 0, Selected: 0, Rejected: 0, Withdrawn: 0 } },
       readiness: 0,
     });
     expect(d.weeklyActivity).toHaveLength(7);
@@ -74,7 +74,7 @@ describe("GET /api/dashboard/student", () => {
     expect(d.interview).toEqual({ completed: 1, total: 2 });
     expect(d.learning).toEqual({ completed: 1, total: 4 });
     expect(d.resumeCompletion).toBe(100);
-    expect(d.placement).toEqual({ tracked: 3, byStatus: { Saved: 0, Applied: 2, Interview: 1, Selected: 0, Rejected: 0 } });
+    expect(d.placement).toEqual({ tracked: 3, byStatus: { Saved: 0, Applied: 2, Shortlisted: 0, Interview: 1, Selected: 0, Rejected: 0, Withdrawn: 0 } });
     // round(0.35*50 + 0.25*50 + 0.20*100 + 0.20*25) = 55
     expect(d.readiness).toBe(55);
 

@@ -1,4 +1,4 @@
-import { Area, AreaChart, Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import ChartCard from "../../components/ChartCard";
 import ErrorState from "../../components/ErrorState";
 import PageHeader from "../../components/PageHeader";
@@ -8,6 +8,10 @@ import useApi from "../../hooks/useApi";
 import { getAnalytics } from "../../services/adminService";
 import { formatMonth, formatShortDay } from "../../utils/format";
 
+// One colour per module (fixed by name, never by rank). Practice (v2) gets a sixth hue.
+const MODULE_COLORS = { DSA: SERIES[0], Interview: SERIES[1], Resume: SERIES[2], Learning: SERIES[3], Placement: SERIES[4], Practice: "#6D4FD8" };
+const MODULE_ORDER = ["DSA", "Interview", "Practice", "Learning", "Resume", "Placement"];
+
 const sum = (arr, key) => arr.reduce((s, x) => s + (Number(x[key]) || 0), 0);
 
 export default function Analytics() {
@@ -16,13 +20,15 @@ export default function Analytics() {
   if (error) return <ErrorState message={error.message} onRetry={refetch} />;
 
   const growth = (data?.monthlyGrowth || []).map((m) => ({ ...m, label: formatMonth(m.month) }));
-  const modules = data?.moduleEngagement || [];
+  const modules = [...(data?.moduleEngagement || [])].sort(
+    (a, b) => (MODULE_ORDER.indexOf(a.module) + 99) % 99 - (MODULE_ORDER.indexOf(b.module) + 99) % 99
+  );
   const daily = (data?.dailyActivity || []).map((d) => ({ ...d, label: formatShortDay(d.date) }));
   const resumes = (data?.resumeActivity || []).map((m) => ({ ...m, label: formatMonth(m.month) }));
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="Admin" title="Analytics" description="Registration trend, module engagement and platform activity computed from real activity records." />
+      <PageHeader eyebrow="Overview" title="Analytics" description="Registration trend, module engagement and platform activity computed from real activity records." />
       <div className="grid gap-6 lg:grid-cols-2">
         <ChartCard
           title="Monthly user growth"
@@ -58,7 +64,11 @@ export default function Analytics() {
               <XAxis dataKey="module" tickLine={false} axisLine={false} tick={CHART.tick} />
               <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={CHART.tick} />
               <Tooltip cursor={{ fill: "#F1F5F9" }} contentStyle={CHART.tooltipStyle} formatter={(v) => [v, "Actions"]} />
-              <Bar dataKey="count" name="Actions" fill={SERIES[0]} radius={[4, 4, 0, 0]} maxBarSize={48} />
+              <Bar dataKey="count" name="Actions" radius={[4, 4, 0, 0]} maxBarSize={48}>
+                {modules.map((m) => (
+                  <Cell key={m.module} fill={MODULE_COLORS[m.module] || SERIES[0]} />
+                ))}
+              </Bar>
             </BarChart>
           </ResponsiveContainer>
         </ChartCard>

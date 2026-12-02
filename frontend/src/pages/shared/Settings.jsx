@@ -24,7 +24,7 @@ export default function Settings() {
 
   return (
     <div className="max-w-3xl space-y-6">
-      <PageHeader eyebrow="Settings" title="Account settings" description="Review your account and manage data stored in this browser." />
+      <PageHeader eyebrow="Account" title="Account settings" description="Review your account and manage data stored in this browser." />
 
       <section className="card-pad" aria-labelledby="account-heading">
         <div className="mb-4 flex items-center gap-4">
@@ -36,7 +36,7 @@ export default function Settings() {
             <p className="text-sm text-ink-subtle">Managed by the portal; contact an admin to change your role.</p>
           </div>
         </div>
-        <dl className="divide-y divide-slate-100">
+        <dl className="divide-y divide-line">
           {rows.map(([k, v]) => (
             <div key={k} className="grid grid-cols-3 gap-4 py-3 text-sm">
               <dt className="text-ink-subtle">{k}</dt>

@@ -26,7 +26,7 @@ test.describe("Admin: user management [AC12]", () => {
       return vals.length > 0 && vals.every((v) => v === "student");
     }).toBe(true);
     await page.getByLabel("Role", { exact: true }).selectOption("admin");
-    await expect(page.getByText("Demo Admin")).toBeVisible();
+    await expect(page.locator("table tbody tr", { hasText: "admin@demo.dev" })).toBeVisible();
     await shot(page, "admin-users-filtered");
     monitor.expectClean();
   });

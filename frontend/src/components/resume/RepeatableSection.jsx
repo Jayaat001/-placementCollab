@@ -15,7 +15,7 @@ export default function RepeatableSection({ title, singular, items, fields, empt
     <div className="space-y-3">
       {items.length === 0 && <p className="text-sm text-ink-subtle">No {title.toLowerCase()} added yet.</p>}
       {items.map((item, idx) => (
-        <fieldset key={idx} className="rounded-xl border border-slate-200 bg-slate-50/50 p-4">
+        <fieldset key={idx} className="rounded-xl border border-line bg-slate-50/50 p-4">
           <div className="mb-3 flex items-center justify-between">
             <legend className="text-sm font-semibold text-ink">
               {singular} {idx + 1}

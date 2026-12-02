@@ -24,14 +24,21 @@ const PlacementApplication = require("../models/PlacementApplication");
 const Resume = require("../models/Resume");
 const Bookmark = require("../models/Bookmark");
 const Activity = require("../models/Activity");
+const Job = require("../models/Job");
+const PracticeSet = require("../models/PracticeSet");
+const PracticeAttempt = require("../models/PracticeAttempt");
+const CodeDraft = require("../models/CodeDraft");
 const { resumeCompletion } = require("../utils/resume");
+const { gradeAttempt } = require("../utils/practice");
 const { DAY_MS, startOfUTCDay } = require("../utils/dates");
-const { dropStaleIndexes, migrateFields, migrateRefs } = require("./migrateLegacy");
+const { dropStaleIndexes, dropLegacyApplicationIndex, migrateFields, migrateRefs } = require("./migrateLegacy");
 
 const dsaData = require("./data/dsa");
 const interviewData = require("./data/interview");
 const learningData = require("./data/learning");
 const placementData = require("./data/placement");
+const jobsData = require("./data/jobs");
+const practiceData = require("./data/practice");
 
 const DEMO_PASSWORD = "Demo@123";
 const DEMO_ACCOUNTS = [
@@ -187,7 +194,287 @@ async function seedPlacement() {
   return placementData.resources.map((r) => map.get(key(r)));
 }
 
-async function seedDemoStudent(now, student, { dsa, interview, learning, placement }) {
+// v2: sample jobs. Content is refreshed on every run; deadline/driveDate are
+// recomputed relative to `now` only for sample jobs (an admin may have edited others).
+async function seedJobs(now) {
+  const ops = [];
+  jobsData.jobs.forEach((j, i) => {
+    const { deadlineInDays, driveInDays, ...content } = j;
+    const deadline = at(now, -deadlineInDays, 18);
+    const driveDate = driveInDays == null ? null : at(now, -(deadlineInDays + driveInDays), 10);
+    const filter = { company: j.company, title: j.title };
+    const postedAt = at(now, 2 + ((i * 3) % 20), 9 + (i % 6));
+    ops.push({
+      updateOne: {
+        filter,
+        update: { $set: { ...content, updatedAt: now }, $setOnInsert: { deadline, driveDate, isSample: true, createdAt: postedAt } },
+        upsert: true,
+        timestamps: false,
+      },
+    });
+    ops.push({ updateOne: { filter: { ...filter, isSample: true }, update: { $set: { deadline, driveDate } }, timestamps: false } });
+  });
+  await Job.bulkWrite(ops, { ordered: true });
+  const all = await Job.find({ $or: jobsData.jobs.map((j) => ({ company: j.company, title: j.title })) }).lean();
+  const map = new Map(all.map((j) => [`${j.company}|${j.title}`, j]));
+  return jobsData.jobs.map((j) => map.get(`${j.company}|${j.title}`));
+}
+
+// v2: practice sets, upserted by slug (answer keys validated by toQuestions)
+async function seedPractice() {
+  await PracticeSet.bulkWrite(
+    practiceData.sets.map((s, i) =>
+      upsertOp(
+        { slug: s.slug },
+        {
+          title: s.title,
+          category: s.category,
+          difficulty: s.difficulty,
+          durationMinutes: s.durationMinutes,
+          description: s.description,
+          order: i + 1,
+          questions: practiceData.toQuestions(s),
+        }
+      )
+    )
+  );
+  const sets = await PracticeSet.find({ slug: { $in: practiceData.sets.map((s) => s.slug) } }).lean();
+  const bySlug = new Map(sets.map((s) => [s.slug, s]));
+  return practiceData.sets.map((s) => bySlug.get(s.slug));
+}
+
+// v2: practice attempts for the demo student (only if they have none)
+async function seedDemoStudentV2(now, student, { practice }) {
+  const uid = student._id;
+  const activityOps = [];
+
+  // Job applications are seeded (or upgraded) by seedDemoApplications (v3)
+
+  if (!(await PracticeAttempt.exists({ user: uid }))) {
+    // [set index, number answered correctly, days ago, seconds taken]
+    const plan = [
+      [0, 8, 9, 610],
+      [3, 6, 4, 540],
+      [7, 7, 1, 905],
+    ];
+    const ops = [];
+    for (const [idx, correctCount, daysAgo, timeTakenSec] of plan) {
+      const set = practice[idx];
+      if (!set) continue;
+      // First `correctCount` answers right, the next one skipped, the rest wrong
+      const answers = set.questions.map((qn, i) => ({
+        questionId: qn._id,
+        selectedIndex: i < correctCount ? qn.answerIndex : i === correctCount ? null : (qn.answerIndex + 1) % qn.options.length,
+      }));
+      const result = gradeAttempt(set, answers);
+      const when = at(now, daysAgo, 19);
+      ops.push(insertOnceOp({ user: uid, practiceSet: set._id, createdAt: when }, { user: uid, practiceSet: set._id, timeTakenSec, ...result }, when));
+      activityOps.push(
+        activityOp(uid, "practice_completed", `demo-practice-${set.slug}`, when, { slug: set.slug, title: set.title, score: result.score, total: result.total })
+      );
+    }
+    if (ops.length) await PracticeAttempt.bulkWrite(ops);
+  }
+
+  if (activityOps.length) await Activity.bulkWrite(activityOps);
+}
+
+/* ------------------------------------------------ v3 application stories */
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const shortDate = (d) => `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
+const roundLabel = (job, i) => (job.rounds || [])[i] || `Round ${i + 1}`;
+// "Technical interview" -> "technical interview", but keep acronyms such as "HR interview"
+const lower = (s) => (/^[A-Z][a-z]/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s);
+
+/**
+ * Builds a realistic v3 history for one job application, ending in `target`.
+ * Recruiter steps carry clearly-labelled sample messages. `round` is the interview round
+ * reached (Interview/Rejected); Selected goes through every round.
+ * Returns { applicationStatus, currentRound, timeline }.
+ */
+function applicationStory(now, job, target, { round = null, startDaysAgo = 10 } = {}) {
+  const rounds = (job.rounds || []).length;
+  const last = Math.max(rounds - 1, 0);
+  const steps = [["Saved", "student"]];
+  if (target !== "Saved") steps.push(["Applied", "student"]);
+  const throughRound = target === "Selected" ? last : round;
+  const reachesShortlist = ["Shortlisted", "Interview", "Selected", "Withdrawn"].includes(target) || (target === "Rejected" && round !== null);
+  if (reachesShortlist) steps.push(["Shortlisted", "recruiter"]);
+  if (Number.isInteger(throughRound) && rounds > 0 && ["Interview", "Selected", "Rejected"].includes(target)) {
+    for (let r = 0; r <= Math.min(throughRound, last); r++) steps.push(["Interview", "recruiter", r]);
+  }
+  if (target === "Selected" || target === "Rejected") steps.push([target, "recruiter", target === "Rejected" ? round : null]);
+  if (target === "Withdrawn") steps.push(["Withdrawn", "student"]);
+
+  // Spread the steps evenly (and in order) from `startDaysAgo` 09:00 to yesterday 18:00 (UTC)
+  const start = at(now, Math.max(startDaysAgo, 1), 9).getTime();
+  const span = Math.max(at(now, 1, 18).getTime() - start, 0);
+  let currentRound = null;
+  const timeline = steps.map(([status, by, r], i) => {
+    const when = new Date(steps.length > 1 ? start + Math.round((span * i) / (steps.length - 1)) : start);
+    const event = shortDate(new Date(when.getTime() + 3 * DAY_MS));
+    const entry = { status, at: when, by };
+    if (status === "Shortlisted") {
+      entry.message = `Shortlisted for the ${lower(roundLabel(job, 0))} on ${event} — check your email for the link (sample)`;
+    } else if (status === "Interview") {
+      currentRound = r;
+      entry.round = r;
+      entry.roundName = roundLabel(job, r);
+      entry.message =
+        r === 0
+          ? `${roundLabel(job, 0)} scheduled for ${event}, 10:00 AM IST. Keep your college ID handy (sample)`
+          : `You cleared the ${lower(roundLabel(job, r - 1))}. ${roundLabel(job, r)} on ${event}, 2:30 PM IST (sample)`;
+    } else if (status === "Rejected") {
+      if (Number.isInteger(r)) {
+        currentRound = r;
+        entry.round = r;
+        entry.roundName = roundLabel(job, r);
+        entry.message = `Thank you for your time. We won't be moving forward after the ${lower(roundLabel(job, r))} (sample)`;
+      } else {
+        entry.message = "Thank you for applying. Your profile wasn't shortlisted for this drive (sample)";
+      }
+    } else if (status === "Selected") {
+      entry.message = "Congratulations! You have been selected. Offer details will follow by email (sample)";
+    }
+    return entry;
+  });
+  return { applicationStatus: timeline[timeline.length - 1].status, currentRound, timeline };
+}
+
+// True once a user's applications have v3 history (seeded or made by a recruiter through the API)
+const hasV3History = async (userId) =>
+  !!(
+    (await Activity.exists({ user: userId, activityType: "application_updated" })) ||
+    (await PlacementApplication.exists({
+      user: userId,
+      job: { $type: "objectId" },
+      timeline: {
+        $elemMatch: {
+          $or: [{ status: { $in: ["Shortlisted", "Withdrawn"] } }, { by: "recruiter", $or: [{ message: { $exists: true } }, { round: { $exists: true } }] }],
+        },
+      },
+    }))
+  );
+
+/**
+ * Upserts {user, job} rows to the given stories. Existing rows for those jobs are
+ * rewritten in place (no duplicates; notes are kept), missing ones are created.
+ * Recruiter steps also log `application_updated` for the student (keyed by seedKey).
+ */
+async function writeStories(now, userId, plan, { studentActivityPrefix } = {}) {
+  const ops = [];
+  const activityOps = [];
+  for (const { job, target, notes = "", ...opts } of plan) {
+    const story = applicationStory(now, job, target, opts);
+    const { timeline } = story;
+    ops.push({
+      updateOne: {
+        filter: { user: userId, job: job._id },
+        update: {
+          $set: { applicationStatus: story.applicationStatus, currentRound: story.currentRound, timeline, updatedAt: timeline[timeline.length - 1].at },
+          $setOnInsert: { user: userId, job: job._id, notes, createdAt: timeline[0].at },
+        },
+        upsert: true,
+        timestamps: false,
+      },
+    });
+    timeline.forEach((t, i) => {
+      if (t.by === "recruiter") {
+        activityOps.push(
+          activityOp(userId, "application_updated", `seed-app-${job._id}-${i}`, t.at, {
+            jobId: job._id,
+            company: job.company,
+            title: job.title,
+            status: t.status,
+            roundName: t.roundName || null,
+          })
+        );
+      } else if (i > 0 && studentActivityPrefix) {
+        // same key format as the v2 seed, so rewritten rows never get a second copy
+        activityOps.push(
+          activityOp(userId, "placement_updated", `${studentActivityPrefix}-${job._id}-${t.status}`, t.at, {
+            companyName: job.company,
+            role: job.title,
+            jobId: job._id,
+            from: timeline[i - 1].status,
+            to: t.status,
+          })
+        );
+      }
+    });
+  }
+  if (ops.length) await PlacementApplication.bulkWrite(ops);
+  if (activityOps.length) await Activity.bulkWrite(activityOps);
+}
+
+// [company, target status, options]. Covers Saved, Applied, Shortlisted, Interview (round >= 1) and Rejected.
+const DEMO_APPLICATION_PLAN = [
+  ["Northwind Systems", "Interview", { round: 1, startDaysAgo: 14, notes: "Revise trees and graphs before the next technical round." }],
+  ["Lanternstone Fintech", "Shortlisted", { startDaysAgo: 7, notes: "Applied through the campus portal." }],
+  ["Bluepeak Analytics", "Applied", { startDaysAgo: 4, notes: "Brush up on SQL joins and window functions." }],
+  ["Nimbusfield Cloud", "Saved", { startDaysAgo: 1, notes: "Finish the Linux basics path before applying." }],
+  ["Harbor Bay Systems", "Rejected", { round: 0, startDaysAgo: 22, notes: "Work on spoken English for the communication test." }],
+];
+
+/**
+ * v3: the demo student's job applications. Runs when the student has no job applications
+ * (fresh seed) and also upgrades a v2 database, whose demo rows have no recruiter history:
+ * rows for the planned jobs are rewritten in place, other existing rows are left alone.
+ * Once any v3 history exists for the student this is a no-op.
+ */
+async function seedDemoApplications(now, student, jobs) {
+  if (await hasV3History(student._id)) return false;
+  const byCompany = new Map(jobs.filter(Boolean).map((j) => [j.company, j]));
+  const plan = DEMO_APPLICATION_PLAN.filter(([company]) => byCompany.has(company)).map(([company, target, opts]) => ({ job: byCompany.get(company), target, ...opts }));
+  await writeStories(now, student._id, plan, { studentActivityPrefix: "demo-job" });
+  return true;
+}
+
+// Two statuses per sample student; every pair has at least one recruiter step
+const SAMPLE_STATUS_PAIRS = [
+  ["Shortlisted", "Applied"],
+  ["Interview", "Rejected"],
+  ["Selected", "Withdrawn"],
+  ["Rejected", "Interview"],
+  ["Applied", "Shortlisted"],
+  ["Withdrawn", "Interview"],
+  ["Interview", "Selected"],
+];
+
+/**
+ * Sample students' applications spread across the pipeline so the admin view isn't empty.
+ * Their existing job rows (v2 seeded them as "Applied") are reused first; more are added on
+ * open jobs only if they have fewer than two. Skipped per student once v3 history exists.
+ */
+async function seedSampleApplications(now, samples, jobs) {
+  const open = jobs.filter((j) => j && new Date(j.deadline) >= now);
+  if (!open.length) return;
+  const jobById = new Map(jobs.filter(Boolean).map((j) => [String(j._id), j]));
+  const students = samples.filter((u) => u.role === "student");
+  for (const [i, u] of students.entries()) {
+    if (await hasV3History(u._id)) continue;
+    const existing = await PlacementApplication.find({ user: u._id, job: { $type: "objectId" } }, "job").sort({ createdAt: 1, _id: 1 }).lean();
+    const picked = [];
+    for (const a of existing) {
+      const j = jobById.get(String(a.job)) || (await Job.findById(a.job).lean());
+      if (j && picked.length < 2) picked.push(j);
+    }
+    for (let k = 0; picked.length < 2 && k < open.length; k++) {
+      const j = open[(i * 3 + k * 5) % open.length];
+      if (!picked.some((p) => String(p._id) === String(j._id))) picked.push(j);
+    }
+    const pair = SAMPLE_STATUS_PAIRS[i % SAMPLE_STATUS_PAIRS.length];
+    const plan = picked.map((job, k) => {
+      const rounds = (job.rounds || []).length;
+      const round = rounds ? (i + k) % Math.min(rounds, 2) : null;
+      return { job, target: pair[k], round: ["Interview", "Rejected"].includes(pair[k]) ? round : null, startDaysAgo: 6 + ((i + k * 3) % 12) };
+    });
+    await writeStories(now, u._id, plan);
+  }
+}
+
+async function seedDemoStudent(now, student, { dsa, interview, learning }) {
   const uid = student._id;
   const activityOps = [];
 
@@ -290,21 +577,8 @@ async function seedDemoStudent(now, student, { dsa, interview, learning, placeme
     activityOps.push(activityOp(uid, "resume_saved", `demo-resume-${i}`, at(now, d, 16), { resumeId: resume._id, title: resume.title, completion: resume.completion }))
   );
 
-  // Placement tracker
-  const tracked = [
-    [placement.find((r) => r.category === "company" && r.companyName === "Tata Consultancy Services"), "Interview", "Cleared NQT, technical round scheduled."],
-    [placement.find((r) => r.category === "company" && r.companyName === "Infosys"), "Applied", "Applied through campus portal."],
-    [placement.find((r) => r.category === "company" && r.companyName === "Accenture"), "Saved", ""],
-  ].filter(([r]) => r);
-  await PlacementApplication.bulkWrite(
-    tracked.map(([r, status, notes], i) => {
-      const when = at(now, 10 - i * 3, 12);
-      if (status !== "Saved") {
-        activityOps.push(activityOp(uid, "placement_updated", `demo-placement-${r._id}`, at(now, 8 - i * 3, 12), { companyName: r.companyName, role: r.role, to: status }));
-      }
-      return insertOnceOp({ user: uid, resource: r._id }, { user: uid, resource: r._id, applicationStatus: status, notes }, when);
-    })
-  );
+  // Placement tracker: v2 is job-based (see seedDemoStudentV2). Legacy resource rows
+  // created by earlier seeds are kept as they are.
 
   // Bookmarks
   const bm = [
@@ -394,10 +668,17 @@ const ALL_MODELS = [
   Bookmark,
   Activity,
   Resume,
+  Job,
+  PracticeSet,
+  PracticeAttempt,
+  CodeDraft,
 ];
 
 async function seed({ now = new Date(), log = () => {} } = {}) {
-  // 1) Bring a database written by the old schema in line (no deletes)
+  // 1) Bring a database written by the old schema in line (no deletes).
+  //    Together with createIndexes() below this is a syncIndexes() that never drops data;
+  //    it replaces the v1 non-partial {user, resource} tracker index with the v2 partial ones.
+  await dropLegacyApplicationIndex(log);
   await dropStaleIndexes(ALL_MODELS, log);
   await migrateFields(log);
 
@@ -427,9 +708,16 @@ async function seed({ now = new Date(), log = () => {} } = {}) {
   log(`Learning: ${learningData.paths.length} paths, ${Object.values(learning).flat().length} topics`);
   const placement = await seedPlacement();
   log(`Placement: ${placement.length} sample resources`);
+  const jobs = await seedJobs(now);
+  log(`Jobs: ${jobs.length} sample jobs (${jobs.filter((j) => new Date(j.deadline) >= now).length} open)`);
+  const practice = await seedPractice();
+  log(`Practice: ${practice.length} sets, ${practice.reduce((n, s) => n + s.questions.length, 0)} questions`);
 
-  const content = { dsa, interview, learning, placement };
+  const content = { dsa, interview, learning, placement, jobs, practice };
   await seedDemoStudent(now, demo.student, content);
+  await seedDemoStudentV2(now, demo.student, content);
+  if (await seedDemoApplications(now, demo.student, jobs)) log("Demo student job applications seeded (v3 workflow)");
+  await seedSampleApplications(now, samples, jobs);
   await seedDemoUser(now, demo.user, content);
   await seedSampleActivity(now, samples, content);
   log("Demo progress and activity seeded");
@@ -443,10 +731,12 @@ async function seed({ now = new Date(), log = () => {} } = {}) {
     learningPaths: learningData.paths.length,
     learningTopics: Object.values(learning).flat().length,
     placementResources: placement.length,
+    jobs: jobs.length,
+    practiceSets: practice.length,
   };
 }
 
-module.exports = { seed, DEMO_ACCOUNTS, DEMO_PASSWORD };
+module.exports = { seed, DEMO_ACCOUNTS, DEMO_PASSWORD, applicationStory };
 
 /* istanbul ignore next */
 if (require.main === module) {

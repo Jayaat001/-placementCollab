@@ -10,6 +10,7 @@ const DSAProgress = require("../models/DSAProgress");
 const DSAQuestion = require("../models/DSAQuestion");
 const InterviewProgress = require("../models/InterviewProgress");
 const InterviewQuestion = require("../models/InterviewQuestion");
+const PlacementApplication = require("../models/PlacementApplication");
 
 const norm = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 
@@ -63,6 +64,26 @@ async function dropStaleIndexes(models, log) {
   }
 }
 
+// v1 had a NON-partial unique {user, resource} index. Job applications have no resource,
+// so a second job application by the same user would collide on it. Drop it explicitly
+// (dropStaleIndexes usually catches it too) so the partial indexes can be built.
+async function dropLegacyApplicationIndex(log) {
+  let indexes;
+  try {
+    indexes = await PlacementApplication.collection.indexes();
+  } catch (err) {
+    if (err.codeName === "NamespaceNotFound" || err.code === 26) return;
+    throw err;
+  }
+  for (const idx of indexes) {
+    const keys = Object.keys(idx.key || {});
+    if (keys.length === 2 && keys[0] === "user" && keys[1] === "resource" && !idx.partialFilterExpression) {
+      await PlacementApplication.collection.dropIndex(idx.name);
+      log(`Dropped legacy non-partial index placementapplications.${idx.name}`);
+    }
+  }
+}
+
 // Field renames / value conversions that do not depend on seeded content
 async function migrateFields(log) {
   const changed = [];
@@ -84,6 +105,52 @@ async function migrateFields(log) {
     InterviewProgress.collection.updateMany({ completed: { $exists: false }, status: { $in: ["Practiced", "Mastered"] } }, { $set: { completed: true } })
   );
   await run("interview progress default completed", InterviewProgress.collection.updateMany({ completed: { $exists: false } }, { $set: { completed: false } }));
+
+  // v2: tracker rows get a timeline; seed legacy rows with their current status
+  await run(
+    "applications without timeline",
+    PlacementApplication.collection.updateMany({ timeline: { $exists: false } }, [
+      { $set: { timeline: [{ status: "$applicationStatus", at: { $ifNull: ["$createdAt", "$$NOW"] } }] } },
+    ])
+  );
+
+  // v3: every timeline entry records who made it. Entries without `by` get "student" for the
+  // statuses a student causes (Saved, Applied, Withdrawn) and "recruiter" otherwise.
+  await run(
+    "timeline entries without by",
+    PlacementApplication.collection.updateMany({ timeline: { $elemMatch: { by: { $exists: false } } } }, [
+      {
+        $set: {
+          timeline: {
+            $map: {
+              input: "$timeline",
+              as: "t",
+              in: {
+                $cond: [
+                  { $eq: [{ $type: "$$t.by" }, "missing"] },
+                  {
+                    $mergeObjects: [
+                      "$$t",
+                      { by: { $cond: [{ $in: ["$$t.status", ["Saved", "Applied", "Withdrawn"]] }, "student", "recruiter"] } },
+                    ],
+                  },
+                  "$$t",
+                ],
+              },
+            },
+          },
+        },
+      },
+    ])
+  );
+  // v3: job rows already in Interview start at the first round
+  await run(
+    "interview applications without currentRound",
+    PlacementApplication.collection.updateMany(
+      { job: { $type: "objectId" }, applicationStatus: "Interview", $or: [{ currentRound: { $exists: false } }, { currentRound: null }] },
+      { $set: { currentRound: 0 } }
+    )
+  );
 
   if (changed.length) log(`Legacy fields migrated (${changed.join(", ")})`);
 }
@@ -120,4 +187,4 @@ async function migrateRefs({ topicBySlug, categoryBySlug }, log) {
   if (unresolved.length) log(`WARNING: could not map ${unresolved.length} legacy question(s): ${unresolved.join("; ")}`);
 }
 
-module.exports = { dropStaleIndexes, migrateFields, migrateRefs };
+module.exports = { dropStaleIndexes, dropLegacyApplicationIndex, migrateFields, migrateRefs };

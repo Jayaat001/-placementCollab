@@ -13,8 +13,8 @@ export default function LearningManage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="Admin" title="Learning resources" description="Manage learning paths, their roadmaps and the topics within each path." />
-      <Tabs label="Learning content" tabs={[{ value: "topics", label: "Topics" }, { value: "paths", label: "Paths" }]} value={tab} onChange={setTab} />
+      <PageHeader eyebrow="Content" title="Learning resources" description="Manage learning paths, their roadmaps and the topics within each path." />
+      <Tabs variant="underline" label="Learning content" tabs={[{ value: "topics", label: "Topics" }, { value: "paths", label: "Paths" }]} value={tab} onChange={setTab} />
       {tab === "paths" ? (
         <CrudManager
           key="paths"

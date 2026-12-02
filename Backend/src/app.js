@@ -29,6 +29,8 @@ app.use("/api/interview", require("./routes/InterviewRoutes"));
 app.use("/api/bookmarks", require("./routes/BookmarkRoutes"));
 app.use("/api/resumes", require("./routes/ResumeRoutes"));
 app.use("/api/placement", require("./routes/PlacementRoutes"));
+app.use("/api/jobs", require("./routes/JobRoutes"));
+app.use("/api/practice", require("./routes/PracticeRoutes"));
 app.use("/api/learning", require("./routes/LearningRoutes"));
 app.use("/api/dashboard", require("./routes/DashboardRoutes"));
 app.use("/api/admin", require("./routes/AdminRoutes"));

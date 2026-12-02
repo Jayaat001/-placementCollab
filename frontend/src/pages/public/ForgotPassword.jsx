@@ -46,7 +46,7 @@ export default function ForgotPassword() {
           )}
           <FormField label="Email" name="email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} error={error} required />
           <p className="text-xs text-ink-subtle">This is a demo: no email is actually sent.</p>
-          <button type="submit" className="btn-primary w-full" disabled={submitting}>
+          <button type="submit" className="btn-primary w-full py-2.5" disabled={submitting}>
             {submitting && <Spinner size={16} className="[&_svg]:text-white" />}
             Request reset
           </button>

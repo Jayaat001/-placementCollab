@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { AlertCircle, Eye, EyeOff, LogIn } from "lucide-react";
+import { AlertCircle, Compass, Eye, EyeOff, GraduationCap, LogIn, ShieldCheck } from "lucide-react";
 import FormField from "../../components/FormField";
 import Spinner from "../../components/Spinner";
 import { toast } from "../../components/Toast";
@@ -11,9 +11,9 @@ import { isEmail } from "../../utils/validation";
 import AuthCard from "./AuthCard";
 
 const DEMO_ACCOUNTS = [
-  { role: "Student", email: "student@demo.dev" },
-  { role: "General user", email: "user@demo.dev" },
-  { role: "Admin", email: "admin@demo.dev" },
+  { role: "Student", email: "student@demo.dev", icon: GraduationCap },
+  { role: "General user", email: "user@demo.dev", icon: Compass },
+  { role: "Admin", email: "admin@demo.dev", icon: ShieldCheck },
 ];
 const DEMO_PASSWORD = "Demo@123";
 
@@ -64,12 +64,12 @@ export default function Login() {
   return (
     <AuthCard title="Welcome back" subtitle="Log in to continue your preparation.">
       {location.state?.sessionExpired && !formError && (
-        <p role="status" className="mb-4 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
+        <p role="status" className="mb-4 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800 ring-1 ring-inset ring-amber-200">
           Your session has ended. Please log in again.
         </p>
       )}
       {formError && (
-        <p role="alert" className="mb-4 flex items-center gap-2 rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-700">
+        <p role="alert" className="mb-4 flex items-center gap-2 rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-700 ring-1 ring-inset ring-red-200">
           <AlertCircle aria-hidden="true" size={16} /> {formError}
         </p>
       )}
@@ -103,32 +103,38 @@ export default function Login() {
             </Link>
           </div>
         </div>
-        <button type="submit" className="btn-primary w-full py-2.5" disabled={submitting}>
+        <button type="submit" className="btn-primary w-full py-2.5 text-[15px]" disabled={submitting}>
           {submitting ? <Spinner size={16} label="Logging in" className="[&_svg]:text-white" /> : <LogIn aria-hidden="true" size={16} />}
           {submitting ? "Logging in…" : "Log in"}
         </button>
       </form>
 
-      <div className="mt-6 rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4">
-        <p className="text-xs font-semibold uppercase tracking-wide text-ink-subtle">Demo accounts</p>
-        <p className="mt-1 text-xs text-ink-subtle">
-          Password for all: <code className="rounded bg-white px-1 py-0.5 font-semibold text-ink">{DEMO_PASSWORD}</code>
-        </p>
-        <div className="mt-3 flex flex-wrap gap-2">
-          {DEMO_ACCOUNTS.map((d) => (
+      <div className="mt-7">
+        <div className="flex items-center gap-3">
+          <span className="h-px flex-1 bg-line" aria-hidden="true" />
+          <p className="text-xs font-medium text-ink-subtle">Try a demo account</p>
+          <span className="h-px flex-1 bg-line" aria-hidden="true" />
+        </div>
+        <div className="mt-4 grid grid-cols-3 gap-2">
+          {DEMO_ACCOUNTS.map(({ role, email, icon: Icon }) => (
             <button
-              key={d.email}
+              key={email}
               type="button"
-              className="btn-secondary btn-sm"
+              aria-label={`Use ${role}`}
+              className="flex flex-col items-center gap-1.5 rounded-xl border border-line bg-white px-2 py-3 text-xs font-semibold text-ink-muted shadow-xs transition-colors hover:border-primary-200 hover:bg-primary-50/60 hover:text-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               onClick={() => {
-                setForm({ email: d.email, password: DEMO_PASSWORD });
+                setForm({ email, password: DEMO_PASSWORD });
                 setErrors({});
               }}
             >
-              Use {d.role}
+              <Icon aria-hidden="true" size={17} />
+              {role}
             </button>
           ))}
         </div>
+        <p className="mt-3 text-center text-xs text-ink-subtle">
+          Fills the form · password <code className="rounded bg-slate-100 px-1 py-0.5 font-semibold text-ink">{DEMO_PASSWORD}</code>
+        </p>
       </div>
 
       <p className="mt-6 text-center text-sm text-ink-subtle">

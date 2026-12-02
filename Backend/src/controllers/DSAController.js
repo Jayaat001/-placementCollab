@@ -2,6 +2,7 @@ const DSATopic = require("../models/DSATopic");
 const DSAQuestion = require("../models/DSAQuestion");
 const DSAProgress = require("../models/DSAProgress");
 const Bookmark = require("../models/Bookmark");
+const CodeDraft = require("../models/CodeDraft");
 const { ok, paginated, fail, ApiError, parsePagination } = require("../utils/response");
 const { requireId, idOr404, searchRegex, DIFFICULTIES } = require("../utils/helpers");
 const { logActivity } = require("../utils/activity");
@@ -9,19 +10,23 @@ const { logActivity } = require("../utils/activity");
 const STATUSES = ["Not Started", "Attempted", "Solved"];
 const TOPIC_FIELDS = "_id topicName slug";
 
-// Adds per-user `status` and `bookmarked` to a list of lean questions
+// Adds per-user `status`, `bookmarked` and (v3) `hasCode` to a list of lean questions
 const annotate = async (questions, userId) => {
   const ids = questions.map((q) => q._id);
-  const [progress, bookmarks] = await Promise.all([
+  const [progress, bookmarks, withCode] = await Promise.all([
     DSAProgress.find({ user: userId, question: { $in: ids } }).lean(),
     Bookmark.find({ user: userId, resourceType: "dsa", resourceId: { $in: ids } }).lean(),
+    // a draft counts once it has any non-whitespace character
+    CodeDraft.distinct("question", { user: userId, question: { $in: ids }, code: /\S/ }),
   ]);
   const statusById = new Map(progress.map((p) => [String(p.question), p.status]));
   const bookmarked = new Set(bookmarks.map((b) => String(b.resourceId)));
+  const hasCode = new Set(withCode.map(String));
   return questions.map((q) => ({
     ...q,
     status: statusById.get(String(q._id)) || "Not Started",
     bookmarked: bookmarked.has(String(q._id)),
+    hasCode: hasCode.has(String(q._id)),
   }));
 };
 
@@ -161,4 +166,67 @@ exports.getSummary = async (req, res) => {
   }
 
   return ok(res, { total: questions.length, solved, attempted, byTopic: [...byTopicMap.values()], byDifficulty });
+};
+
+/* -------------------------------------------------------- code drafts (v3) */
+
+const { LANGUAGES, MAX_CODE_LENGTH } = CodeDraft;
+const toDraft = (d) => ({ language: d.language, code: d.code || "", updatedAt: d.updatedAt });
+
+const findQuestionOr404 = async (id) => {
+  const question = await DSAQuestion.findById(idOr404(id, "Question"), "_id").lean();
+  if (!question) throw new ApiError(404, "Question not found");
+  return question;
+};
+
+const checkLanguage = (language) => {
+  if (!LANGUAGES.includes(language)) {
+    throw new ApiError(400, "Invalid language", { language: `Must be one of: ${LANGUAGES.join(", ")}` });
+  }
+};
+
+// GET /api/dsa/questions/:id/code
+exports.listCode = async (req, res) => {
+  const question = await findQuestionOr404(req.params.id);
+  const drafts = await CodeDraft.find({ user: req.user._id, question: question._id }).lean();
+  drafts.sort((a, b) => LANGUAGES.indexOf(a.language) - LANGUAGES.indexOf(b.language));
+  return ok(res, drafts.map(toDraft));
+};
+
+// PUT /api/dsa/questions/:id/code  { language, code }
+exports.saveCode = async (req, res) => {
+  const { language, code } = req.body || {};
+  const errors = {};
+  if (!LANGUAGES.includes(language)) errors.language = `Must be one of: ${LANGUAGES.join(", ")}`;
+  if (typeof code !== "string") errors.code = "Code must be text";
+  else if (code.length > MAX_CODE_LENGTH) errors.code = "Code must be at most 50,000 characters";
+  if (Object.keys(errors).length) return fail(res, 400, "Validation failed", errors);
+
+  const question = await findQuestionOr404(req.params.id);
+  const draft = await CodeDraft.findOneAndUpdate(
+    { user: req.user._id, question: question._id, language },
+    { $set: { code } },
+    { upsert: true, returnDocument: "after", setDefaultsOnInsert: true, runValidators: true }
+  ).lean();
+
+  // Writing real code counts as an attempt (no Activity). Never downgrades Solved.
+  if (code.trim()) {
+    await DSAProgress.updateOne(
+      { user: req.user._id, question: question._id, status: { $nin: ["Attempted", "Solved"] } },
+      { $set: { status: "Attempted", completedAt: null } },
+      { upsert: true }
+    ).catch((err) => {
+      // A concurrent request created the progress row first: it is already started
+      if (err.code !== 11000) throw err;
+    });
+  }
+  return ok(res, toDraft(draft), { message: "Code saved" });
+};
+
+// DELETE /api/dsa/questions/:id/code/:language  (idempotent)
+exports.deleteCode = async (req, res) => {
+  checkLanguage(req.params.language);
+  const question = await findQuestionOr404(req.params.id);
+  await CodeDraft.deleteOne({ user: req.user._id, question: question._id, language: req.params.language });
+  return ok(res, null, { message: "Code reset" });
 };

@@ -8,7 +8,6 @@ import FilterDropdown from "../../components/FilterDropdown";
 import FormField from "../../components/FormField";
 import Modal from "../../components/Modal";
 import PageHeader from "../../components/PageHeader";
-import Pagination from "../../components/Pagination";
 import SearchBar from "../../components/SearchBar";
 import Spinner from "../../components/Spinner";
 import { toast } from "../../components/Toast";
@@ -207,7 +206,7 @@ export default function Users() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Admin"
+        eyebrow="People"
         title="User management"
         description="Search, add, edit and remove users; change roles and activation status."
         actions={
@@ -216,8 +215,8 @@ export default function Users() {
           </button>
         }
       />
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-        <div className="flex-1">
+      <div className="card flex flex-col gap-3 p-4 sm:flex-row sm:items-end">
+        <div className="min-w-0 flex-1">
           <span className="label">Search</span>
           <SearchBar label="Search users by name or email" placeholder="Search by name or email…" value={params.q} onSearch={(q) => setParams((p) => ({ ...p, q, page: 1 }))} />
         </div>
@@ -226,10 +225,15 @@ export default function Users() {
       {query.error ? (
         <ErrorState message={query.error.message} onRetry={query.refetch} />
       ) : (
-        <>
-          <DataTable caption="Users" columns={columns} rows={items} loading={query.loading && !query.data} emptyTitle="No users found" />
-          <Pagination page={meta.page || params.page} limit={meta.limit || LIMIT} total={meta.total || 0} onPageChange={(page) => setParams((p) => ({ ...p, page }))} />
-        </>
+        <DataTable
+          caption="Users"
+          columns={columns}
+          rows={items}
+          loading={query.loading && !query.data}
+          emptyTitle="No users found"
+          emptyDescription="Try a different name, email or role filter."
+          pagination={{ page: meta.page || params.page, limit: meta.limit || LIMIT, total: meta.total || 0, onPageChange: (page) => setParams((p) => ({ ...p, page })) }}
+        />
       )}
 
       {modal && (

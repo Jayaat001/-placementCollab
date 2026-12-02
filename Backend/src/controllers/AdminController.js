@@ -12,13 +12,21 @@ const LearningProgress = require("../models/LearningProgress");
 const PlacementResource = require("../models/PlacementResource");
 const Resume = require("../models/Resume");
 const Activity = require("../models/Activity");
+const Job = require("../models/Job");
+const PlacementApplication = require("../models/PlacementApplication");
+const PracticeSet = require("../models/PracticeSet");
+const PracticeAttempt = require("../models/PracticeAttempt");
 const { ok, paginated, fail, ApiError, parsePagination } = require("../utils/response");
 const { idOr404, requireId, searchRegex, slugify, toUser, DIFFICULTIES } = require("../utils/helpers");
 const { isValidEmail, isValidPassword } = require("../utils/validators");
 const { makeCrud, assertRef } = require("../utils/crud");
-const { MODULE_BY_TYPE, STUDY_TYPES } = require("../utils/activity");
+const { MODULE_BY_TYPE, ENGAGEMENT_TYPES, MODULES, logActivity } = require("../utils/activity");
+const workflow = require("../utils/applicationWorkflow");
+const { recruiterEntry, roundName, toAdminApplication, ADMIN_JOB_FIELDS, ADMIN_USER_FIELDS } = require("../utils/applications");
 const { dayKey, monthKey, lastNDays, lastNMonths } = require("../utils/dates");
 const cascade = require("../utils/cascade");
+const { JOB_STATUSES, statusFilter, jobStatus, applicantCounts } = require("../utils/jobs");
+const { validateQuestions } = require("../utils/practice");
 
 const { ROLES } = User;
 
@@ -26,7 +34,8 @@ const { ROLES } = User;
 
 // GET /api/admin/overview
 exports.overview = async (req, res) => {
-  const [totalUsers, totalStudents, totalGeneralUsers, totalAdmins, activeUsers, dsaQuestions, interviewQuestions, resumes, placementResources, learningTopics] =
+  const now = new Date();
+  const [totalUsers, totalStudents, totalGeneralUsers, totalAdmins, activeUsers, dsaQuestions, interviewQuestions, resumes, placementResources, learningTopics, jobs, openJobs, applications, practiceSets, practiceAttempts] =
     await Promise.all([
       User.countDocuments(),
       User.countDocuments({ role: "student" }),
@@ -38,8 +47,37 @@ exports.overview = async (req, res) => {
       Resume.countDocuments(),
       PlacementResource.countDocuments(),
       LearningTopic.countDocuments(),
+      Job.countDocuments(),
+      Job.countDocuments({ deadline: { $gte: now } }),
+      PlacementApplication.countDocuments(),
+      PracticeSet.countDocuments(),
+      PracticeAttempt.countDocuments(),
     ]);
-  return ok(res, { totalUsers, totalStudents, totalGeneralUsers, totalAdmins, activeUsers, dsaQuestions, interviewQuestions, resumes, placementResources, learningTopics });
+  // Recruiter pipeline (job applications only; Saved rows are private shortlists and excluded)
+  const PIPELINE = ["Applied", "Shortlisted", "Interview", "Selected", "Rejected", "Withdrawn"];
+  const grouped = await PlacementApplication.aggregate([
+    { $match: { job: { $type: "objectId" }, applicationStatus: { $in: PIPELINE } } },
+    { $group: { _id: "$applicationStatus", count: { $sum: 1 } } },
+  ]);
+  const applicationsByStatus = Object.fromEntries(PIPELINE.map((s) => [s, grouped.find((g) => g._id === s)?.count || 0]));
+  return ok(res, {
+    applicationsByStatus,
+    totalUsers,
+    totalStudents,
+    totalGeneralUsers,
+    totalAdmins,
+    activeUsers,
+    dsaQuestions,
+    interviewQuestions,
+    resumes,
+    placementResources,
+    learningTopics,
+    jobs,
+    openJobs,
+    applications,
+    practiceSets,
+    practiceAttempts,
+  });
 };
 
 // GET /api/admin/analytics
@@ -53,9 +91,9 @@ exports.analytics = async (req, res) => {
       { $match: { createdAt: { $gte: months[0] } } },
       { $group: { _id: { month: monthExpr, role: "$role" }, n: { $sum: 1 } } },
     ]),
-    Activity.aggregate([{ $match: { activityType: { $in: STUDY_TYPES } } }, { $group: { _id: "$activityType", n: { $sum: 1 } } }]),
+    Activity.aggregate([{ $match: { activityType: { $in: ENGAGEMENT_TYPES } } }, { $group: { _id: "$activityType", n: { $sum: 1 } } }]),
     Activity.aggregate([
-      { $match: { activityType: { $in: STUDY_TYPES }, timestamp: { $gte: days[0] } } },
+      { $match: { activityType: { $in: ENGAGEMENT_TYPES }, timestamp: { $gte: days[0] } } },
       { $group: { _id: { $dateToString: { format: "%Y-%m-%d", date: "$timestamp" } }, n: { $sum: 1 } } },
     ]),
     Activity.aggregate([
@@ -74,8 +112,13 @@ exports.analytics = async (req, res) => {
     };
   });
 
-  const engagement = new Map(engagementRows.map((r) => [r._id, r.n]));
-  const moduleEngagement = Object.entries(MODULE_BY_TYPE).map(([type, module]) => ({ module, count: engagement.get(type) || 0 }));
+  // Several activity types can map to one module (v3: application_updated -> Placement)
+  const byModule = new Map(MODULES.map((m) => [m, 0]));
+  for (const r of engagementRows) {
+    const m = MODULE_BY_TYPE[r._id];
+    if (m) byModule.set(m, byModule.get(m) + r.n);
+  }
+  const moduleEngagement = MODULES.map((module) => ({ module, count: byModule.get(module) }));
 
   const daily = new Map(dailyRows.map((r) => [r._id, r.n]));
   const dailyActivity = days.map((d) => ({ date: dayKey(d), count: daily.get(dayKey(d)) || 0 }));
@@ -304,3 +347,212 @@ exports.learningTopics = makeCrud({
   prepare: (data) => assertRef(LearningPath, data.path, "path", "Path"),
   afterDelete: (doc) => cascade.deleteLearningTopicData(doc._id),
 });
+
+/* -------------------------------------------------------------- jobs (v2) */
+
+const isValidDate = (v) =>
+  (typeof v === "string" || typeof v === "number" || v instanceof Date) && v !== "" && !Number.isNaN(new Date(v).getTime());
+
+const JOB_REQUIRED = { company: "Company", title: "Title", type: "Type", location: "Location", workMode: "Work mode" };
+
+exports.jobs = makeCrud({
+  Model: Job,
+  name: "Job",
+  fields: [
+    "company",
+    "title",
+    "type",
+    "location",
+    "workMode",
+    "ctc",
+    "ctcLpa",
+    "openings",
+    "eligibility",
+    "skills",
+    "description",
+    "responsibilities",
+    "rounds",
+    "deadline",
+    "driveDate",
+    "isSample",
+  ],
+  searchFields: ["company", "title", "location", "skills"],
+  sort: { deadline: 1, _id: 1 },
+  listFilter: (query) => {
+    const filter = {};
+    if (query.type) {
+      if (!Job.TYPES.includes(query.type)) throw new ApiError(400, "Invalid type", { type: `Must be one of: ${Job.TYPES.join(", ")}` });
+      filter.type = query.type;
+    }
+    const status = query.status || "all";
+    if (!JOB_STATUSES.includes(status)) throw new ApiError(400, "Invalid status", { status: `Must be one of: ${JOB_STATUSES.join(", ")}` });
+    return { ...filter, ...statusFilter(status) };
+  },
+  prepare: async (data, existing) => {
+    const errors = {};
+    for (const [f, label] of Object.entries(JOB_REQUIRED)) {
+      const v = data[f];
+      if ((!existing && v === undefined) || (v !== undefined && (typeof v !== "string" || !v.trim()))) errors[f] = `${label} is required`;
+    }
+    if (data.type !== undefined && !errors.type && !Job.TYPES.includes(data.type)) errors.type = `Must be one of: ${Job.TYPES.join(", ")}`;
+    if (data.workMode !== undefined && !errors.workMode && !Job.WORK_MODES.includes(data.workMode)) {
+      errors.workMode = `Must be one of: ${Job.WORK_MODES.join(", ")}`;
+    }
+    if ((!existing && data.deadline === undefined) || (data.deadline !== undefined && !isValidDate(data.deadline))) {
+      errors.deadline = "A valid deadline (ISO date) is required";
+    }
+    if (data.driveDate === "") data.driveDate = null;
+    if (data.driveDate !== undefined && data.driveDate !== null && !isValidDate(data.driveDate)) {
+      errors.driveDate = "driveDate must be a valid ISO date or null";
+    }
+    for (const f of ["skills", "responsibilities", "rounds"]) {
+      if (data[f] !== undefined && (!Array.isArray(data[f]) || data[f].some((x) => typeof x !== "string"))) errors[f] = "Must be a list of text values";
+    }
+    if (Object.keys(errors).length) throw new ApiError(400, "Validation failed", errors);
+  },
+  decorate: async (items) => {
+    const counts = await applicantCounts(items.map((j) => j._id));
+    return items.map((j) => ({ ...j, driveDate: j.driveDate ?? null, status: jobStatus(j), applicantCount: counts.get(String(j._id)) || 0 }));
+  },
+  afterDelete: (doc) => cascade.deleteJobData(doc._id),
+});
+
+/* ------------------------------------------------- applications (v3) */
+
+// Saved rows are the student's private shortlist: never shown to the recruiter
+const PIPELINE_STATUSES = PlacementApplication.STATUSES.filter((st) => st !== "Saved");
+
+const adminApplicationsQuery = (filter) =>
+  PlacementApplication.find(filter).populate("user", ADMIN_USER_FIELDS).populate("job", ADMIN_JOB_FIELDS);
+
+// GET /api/admin/jobs/:id/applicants  -> AdminApplication[] (excluding Saved)
+exports.jobApplicants = async (req, res) => {
+  const job = await Job.findById(idOr404(req.params.id, "Job")).lean();
+  if (!job) return fail(res, 404, "Job not found");
+  const apps = await adminApplicationsQuery({ job: job._id, applicationStatus: { $ne: "Saved" } })
+    .sort({ updatedAt: -1, _id: -1 })
+    .lean();
+  const now = new Date();
+  return ok(
+    res,
+    apps.filter((a) => a.user && a.job).map((a) => toAdminApplication(a, now))
+  );
+};
+
+// GET /api/admin/applications?job=&status=&q=&page=&limit=
+exports.listApplications = async (req, res) => {
+  const { job, status, q } = req.query;
+  const { page, limit, skip } = parsePagination(req.query);
+  const filter = { job: { $type: "objectId" }, applicationStatus: { $ne: "Saved" } };
+  if (job) filter.job = requireId(job, "job");
+  if (status) {
+    if (!PIPELINE_STATUSES.includes(status)) {
+      return fail(res, 400, "Invalid status", { status: `Must be one of: ${PIPELINE_STATUSES.join(", ")}` });
+    }
+    filter.applicationStatus = status;
+  }
+  if (q && String(q).trim()) {
+    const rx = searchRegex(q);
+    const [userIds, jobIds] = await Promise.all([
+      User.distinct("_id", { $or: [{ name: rx }, { email: rx }] }),
+      Job.distinct("_id", { $or: [{ company: rx }, { title: rx }] }),
+    ]);
+    filter.$or = [{ user: { $in: userIds } }, { job: { $in: jobIds } }];
+  }
+  const [total, apps] = await Promise.all([
+    PlacementApplication.countDocuments(filter),
+    adminApplicationsQuery(filter).sort({ updatedAt: -1, _id: -1 }).skip(skip).limit(limit).lean(),
+  ]);
+  const now = new Date();
+  return paginated(res, apps.map((a) => toAdminApplication(a, now)), { total, page, limit });
+};
+
+// PATCH /api/admin/applications/:id  { applicationStatus, round?, message? }
+exports.updateApplication = async (req, res) => {
+  const { applicationStatus, round, message } = req.body || {};
+  const errors = {};
+  if (!PlacementApplication.STATUSES.includes(applicationStatus)) {
+    errors.applicationStatus = `Must be one of: ${workflow.RECRUITER_TARGETS.join(", ")}`;
+  }
+  if (round !== undefined && round !== null && !(Number.isInteger(round) && round >= 0)) {
+    errors.round = "Round must be a whole number (0-based index into the job's rounds)";
+  }
+  if (message !== undefined && message !== null) {
+    if (typeof message !== "string") errors.message = "Message must be text";
+    else if (message.trim().length > 500) errors.message = "Message must be at most 500 characters";
+  }
+  if (Object.keys(errors).length) return fail(res, 400, "Validation failed", errors);
+
+  // Only job applications are part of the recruiter pipeline (legacy resource rows are 404 here)
+  const app = await PlacementApplication.findOne({ _id: idOr404(req.params.id, "Application"), job: { $type: "objectId" } });
+  if (!app) return fail(res, 404, "Application not found");
+  const job = await Job.findById(app.job).lean();
+  if (!job) return fail(res, 404, "Application not found");
+
+  const result = workflow.recruiterTransition({
+    current: app.applicationStatus,
+    next: applicationStatus,
+    round: round ?? undefined,
+    currentRound: app.currentRound,
+    roundsCount: (job.rounds || []).length,
+    previous: workflow.previousStatus(app.timeline, app.applicationStatus),
+  });
+  if (!result.ok) return fail(res, 400, result.error, result.field ? { [result.field]: result.error } : undefined);
+
+  const text = typeof message === "string" ? message.trim() : "";
+  const entry = recruiterEntry({ status: result.status, round: result.currentRound, job, message: text });
+  app.applicationStatus = result.status;
+  app.currentRound = result.currentRound;
+  app.timeline.push(entry);
+  await app.save();
+
+  await logActivity(app.user, "application_updated", {
+    applicationId: app._id,
+    jobId: job._id,
+    company: job.company,
+    title: job.title,
+    status: result.status,
+    roundName: entry.roundName || roundName(job, result.currentRound) || null,
+  });
+
+  const full = await adminApplicationsQuery({ _id: app._id }).lean();
+  return ok(res, toAdminApplication(full[0]), { message: "Application updated" });
+};
+
+/* ----------------------------------------------------- practice sets (v2) */
+
+exports.practiceSets = makeCrud({
+  Model: PracticeSet,
+  name: "Practice set",
+  fields: ["title", "slug", "category", "difficulty", "durationMinutes", "description", "order", "questions"],
+  searchFields: ["title", "slug", "description"],
+  sort: { category: 1, order: 1, title: 1 },
+  listFilter: (query) => {
+    if (!query.category) return {};
+    if (!PracticeSet.CATEGORIES.includes(query.category)) {
+      throw new ApiError(400, "Invalid category", { category: `Must be one of: ${PracticeSet.CATEGORIES.join(", ")}` });
+    }
+    return { category: query.category };
+  },
+  prepare: async (data, existing) => {
+    await withSlug("title")(data, existing);
+    const errors = validateQuestions(data.questions, { required: !existing });
+    if (Object.keys(errors).length) throw new ApiError(400, "Validation failed", errors);
+    if (data.questions) {
+      data.questions = data.questions.map((q) => ({
+        ...(q._id && /^[a-f\d]{24}$/i.test(String(q._id)) ? { _id: q._id } : {}),
+        question: q.question.trim(),
+        options: q.options.map((o) => o.trim()),
+        answerIndex: q.answerIndex,
+        explanation: q.explanation || "",
+      }));
+    }
+  },
+  // `attempts` here counts every student's attempts (admin view)
+  decorate: async (items) => {
+    const attempts = await countMap(PracticeAttempt, "practiceSet");
+    return items.map((s) => ({ ...s, questionCount: (s.questions || []).length, attempts: attempts.get(String(s._id)) || 0, bestPercent: null }));
+  },
+  afterDelete: (doc) => cascade.deletePracticeSetData(doc._id),
+});
+

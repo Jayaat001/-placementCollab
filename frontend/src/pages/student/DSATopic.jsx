@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, ExternalLink, Eye, EyeOff, SearchX } from "lucide-react";
+import { ArrowLeft, Code2, ExternalLink, Eye, EyeOff, FileCode2, SearchX } from "lucide-react";
 import EmptyState from "../../components/EmptyState";
 import ErrorState from "../../components/ErrorState";
 import FilterDropdown from "../../components/FilterDropdown";
@@ -38,7 +38,7 @@ function Solution({ q }) {
         )}
       </div>
       {show && q.solution && (
-        <div className="rounded-lg border border-slate-200 bg-white p-3">
+        <div className="rounded-lg border border-line bg-white p-3">
           <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-ink-subtle">Solution</p>
           <pre className="whitespace-pre-wrap break-words font-mono text-[13px] leading-relaxed text-ink">{q.solution}</pre>
         </div>
@@ -127,7 +127,7 @@ export default function DSATopic() {
       <Link to="/student/dsa" className="link inline-flex items-center gap-1 text-sm">
         <ArrowLeft aria-hidden="true" size={15} /> All topics
       </Link>
-      <PageHeader eyebrow="DSA topic" title={topic.topicName} description={topic.description} />
+      <PageHeader eyebrow="DSA practice" title={topic.topicName} description={topic.description} />
       <div className="card-pad">
         <ProgressBar value={topic.solvedCount || 0} max={topic.totalQuestions || 1} label={`${topic.solvedCount || 0} of ${topic.totalQuestions || 0} solved`} />
       </div>
@@ -167,11 +167,28 @@ export default function DSATopic() {
                   title={q.title}
                   difficulty={q.difficulty}
                   tags={q.tags || []}
-                  badges={<StatusBadge status={q.status || "Not Started"} />}
+                  badges={
+                    <>
+                      <StatusBadge status={q.status || "Not Started"} />
+                      {q.hasCode && (
+                        <span className="badge bg-sky-50 text-sky-800 ring-1 ring-inset ring-sky-200" title="You have a saved code draft for this question">
+                          <FileCode2 aria-hidden="true" size={12} /> Code saved
+                        </span>
+                      )}
+                    </>
+                  }
                   bookmarked={q.bookmarked}
                   bookmarkBusy={busy[q._id]}
                   onToggleBookmark={() => onBookmark(q)}
                   actions={
+                    <>
+                    <Link
+                      to={`/student/dsa/${slug}/${q._id}`}
+                      className={q.hasCode ? "btn-secondary btn-sm" : "btn-primary btn-sm"}
+                      aria-label={`${q.hasCode ? "Open editor" : "Solve"}: ${q.title}`}
+                    >
+                      <Code2 aria-hidden="true" size={14} /> {q.hasCode ? "Open editor" : "Solve"}
+                    </Link>
                     <FilterDropdown
                       hideLabel
                       label={`Status for ${q.title}`}
@@ -180,6 +197,7 @@ export default function DSATopic() {
                       options={DSA_STATUSES}
                       className="w-36"
                     />
+                    </>
                   }
                 >
                   <Solution q={q} />

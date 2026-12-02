@@ -20,12 +20,12 @@ export default function DSA() {
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="DSA preparation" title="Data Structures & Algorithms" description="Pick a topic to read its introduction, practise questions and track your progress. Solutions are reference explanations; code is not executed." />
+      <PageHeader eyebrow="Prepare" title="Data Structures & Algorithms" description="Pick a topic to read its introduction, practise questions and track your progress. Solutions are reference explanations; code is not executed." />
       <section className="card-pad" aria-label="Overall DSA progress">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
           <div className="sm:w-64">
             <p className="text-sm text-ink-subtle">Overall progress</p>
-            <p className="text-2xl font-bold">
+            <p className="stat-value text-2xl">
               {solved} <span className="text-base font-medium text-ink-subtle">of {total} solved</span>
             </p>
           </div>

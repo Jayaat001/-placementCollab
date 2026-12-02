@@ -50,7 +50,7 @@ export default function ChartCard({ title, description, legend, isEmpty = false,
         </div>
       )}
       {table && showTable && !isEmpty && (
-        <div id={tableId} className="mt-4 max-h-64 overflow-auto rounded-lg border border-slate-200">
+        <div id={tableId} className="mt-4 max-h-64 overflow-auto rounded-lg border border-line">
           <table className="w-full text-left text-xs">
             <caption className="sr-only">{title} data</caption>
             <thead className="sticky top-0 bg-slate-50 text-ink-subtle">
@@ -62,7 +62,7 @@ export default function ChartCard({ title, description, legend, isEmpty = false,
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-line">
               {table.rows.map((r, i) => (
                 <tr key={i}>
                   {table.columns.map((c) => (

@@ -1,72 +1,23 @@
-import { useEffect, useId, useRef } from "react";
+import { useId, useRef } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
+import useDialogFocus from "../hooks/useDialogFocus";
 
-const FOCUSABLE =
-  'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
+const WIDTHS = { sm: "sm:max-w-md", md: "sm:max-w-lg", lg: "sm:max-w-2xl", xl: "sm:max-w-4xl" };
 
-/** Accessible dialog: focus trap, Esc closes, focus is restored to the opener. */
-export default function Modal({ open, onClose, title, description, children, footer, size = "md", initialFocusRef }) {
+/** Accessible dialog: focus trap, Esc closes, focus is restored to the opener. Bottom sheet on mobile. */
+export default function Modal({ open, onClose, title, description, icon: Icon, children, footer, size = "md", initialFocusRef }) {
   const titleId = useId();
   const descId = useId();
   const panelRef = useRef(null);
   const bodyRef = useRef(null);
-  const onCloseRef = useRef(onClose);
-  useEffect(() => {
-    onCloseRef.current = onClose;
-  });
-
-  useEffect(() => {
-    if (!open) return undefined;
-    const previouslyFocused = document.activeElement;
-    const panel = panelRef.current;
-    const focusFirst = () => {
-      if (initialFocusRef?.current) return initialFocusRef.current.focus();
-      const first = bodyRef.current?.querySelector(FOCUSABLE) || panel?.querySelector(FOCUSABLE);
-      (first || panel)?.focus();
-    };
-    focusFirst();
-
-    const onKey = (e) => {
-      if (e.key === "Escape") {
-        e.stopPropagation();
-        onCloseRef.current?.();
-        return;
-      }
-      if (e.key !== "Tab" || !panel) return;
-      const nodes = Array.from(panel.querySelectorAll(FOCUSABLE));
-      if (nodes.length === 0) {
-        e.preventDefault();
-        return;
-      }
-      const first = nodes[0];
-      const last = nodes[nodes.length - 1];
-      if (e.shiftKey && document.activeElement === first) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault();
-        first.focus();
-      }
-    };
-    document.addEventListener("keydown", onKey);
-    const { overflow } = document.body.style;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = overflow;
-      if (previouslyFocused && typeof previouslyFocused.focus === "function") previouslyFocused.focus();
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
+  const onCloseRef = useDialogFocus(open, panelRef, { onClose, initialFocusRef, bodyRef });
 
   if (!open) return null;
 
-  const width = { sm: "max-w-md", md: "max-w-lg", lg: "max-w-2xl" }[size] || "max-w-lg";
-
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4">
-      <div className="absolute inset-0 bg-navy-900/50 backdrop-blur-[2px]" aria-hidden="true" onClick={() => onCloseRef.current?.()} />
+    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4">
+      <div className="absolute inset-0 animate-fade-in bg-navy-950/45 backdrop-blur-[2px]" aria-hidden="true" onClick={() => onCloseRef.current?.()} />
       <div
         ref={panelRef}
         role="dialog"
@@ -74,27 +25,34 @@ export default function Modal({ open, onClose, title, description, children, foo
         aria-labelledby={titleId}
         aria-describedby={description ? descId : undefined}
         tabIndex={-1}
-        className={`relative flex max-h-[92vh] w-full ${width} flex-col rounded-t-2xl bg-white shadow-pop focus:outline-none sm:rounded-2xl`}
+        className={`relative flex max-h-[92vh] w-full ${WIDTHS[size] || WIDTHS.md} animate-scale-in flex-col rounded-t-2xl border border-line bg-white shadow-pop focus:outline-none sm:rounded-2xl`}
       >
-        <div className="flex items-start justify-between gap-4 border-b border-slate-100 px-5 py-4 sm:px-6">
-          <div>
-            <h2 id={titleId} className="text-lg font-semibold text-ink">
-              {title}
-            </h2>
-            {description && (
-              <p id={descId} className="mt-0.5 text-sm text-ink-subtle">
-                {description}
-              </p>
+        <div className="flex items-start justify-between gap-4 px-5 pb-3 pt-5 sm:px-6">
+          <div className="flex min-w-0 items-start gap-3">
+            {Icon && (
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-50 text-primary ring-1 ring-inset ring-primary-100">
+                <Icon aria-hidden="true" size={19} />
+              </span>
             )}
+            <div className="min-w-0">
+              <h2 id={titleId} className="text-[17px] font-semibold text-ink">
+                {title}
+              </h2>
+              {description && (
+                <p id={descId} className="mt-0.5 text-sm text-ink-subtle">
+                  {description}
+                </p>
+              )}
+            </div>
           </div>
-          <button type="button" className="btn-icon -mr-2" onClick={() => onCloseRef.current?.()} aria-label="Close dialog">
+          <button type="button" className="btn-icon -mr-2 -mt-1" onClick={() => onCloseRef.current?.()} aria-label="Close dialog">
             <X aria-hidden="true" size={18} />
           </button>
         </div>
-        <div ref={bodyRef} className="overflow-y-auto px-5 py-4 sm:px-6">
+        <div ref={bodyRef} className="scrollbar-thin overflow-y-auto px-5 py-3 sm:px-6">
           {children}
         </div>
-        {footer && <div className="flex flex-wrap justify-end gap-2 border-t border-slate-100 px-5 py-4 sm:px-6">{footer}</div>}
+        {footer && <div className="mt-2 flex flex-wrap justify-end gap-2 rounded-b-2xl border-t border-line bg-slate-50/70 px-5 py-3.5 sm:px-6">{footer}</div>}
       </div>
     </div>,
     document.body

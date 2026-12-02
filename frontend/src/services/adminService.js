@@ -29,3 +29,22 @@ export const interviewQuestionsAdmin = crud("interview/questions");
 export const placementResourcesAdmin = crud("placement-resources");
 export const learningPathsAdmin = crud("learning/paths");
 export const learningTopicsAdmin = crud("learning/topics");
+export const jobsAdmin = crud("jobs");
+export const practiceSetsAdmin = crud("practice/sets");
+
+/** → AdminApplication[] (v3, excludes Saved) */
+export const getJobApplicants = async (jobId) => {
+  const data = unwrap(await api.get(`/admin/jobs/${jobId}/applicants`));
+  return Array.isArray(data) ? data : [];
+};
+
+/**
+ * Applications pipeline (v3). params: { job, status, q, page, limit } → { items: AdminApplication[], meta }
+ * AdminApplication { _id, user: { _id, name, email }, job: { _id, company, title, rounds, deadline, status },
+ *                    applicationStatus, currentRound, timeline, appliedAt, updatedAt }
+ */
+export const getAdminApplications = async (params = {}) =>
+  unwrapList(await api.get("/admin/applications", { params: cleanParams(params) }));
+
+/** Recruiter status change. body: { applicationStatus, round?: number, message?: string } → AdminApplication */
+export const updateAdminApplication = async (id, body) => unwrap(await api.patch(`/admin/applications/${id}`, body));

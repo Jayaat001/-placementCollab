@@ -21,7 +21,8 @@ async function navigateViaDrawer(page, label, url) {
 
 test.describe("Responsive layout [AC15][AC5]", () => {
   test("[AC15] public pages fit the viewport", async ({ page, monitor }, info) => {
-    for (const [url, name] of [["/", "home"], ["/about", "about"], ["/login", "login"], ["/register", "register"]]) {
+    // auth screens use a full-screen split layout; finish on "/" so the public mobile menu is present below
+    for (const [url, name] of [["/login", "login"], ["/register", "register"], ["/forgot-password", "forgot-password"], ["/about", "about"], ["/", "home"]]) {
       await page.goto(url);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
       await expectNoHorizontalOverflow(page, url);
@@ -54,7 +55,7 @@ test.describe("Responsive layout [AC15][AC5]", () => {
     await expect(open).toHaveAttribute("aria-expanded", "true");
     const box = await drawer(page).boundingBox();
     expect(box.x).toBeLessThanOrEqual(1); // slides in from the left
-    await expect(drawer(page).getByRole("link")).toHaveCount(9);
+    await expect(drawer(page).getByRole("link")).toHaveCount(12);
     await shot(page, `${p}-student-drawer-open`);
     await drawer(page).getByRole("button", { name: "Close navigation menu" }).click();
     await expect(drawer(page)).toBeHidden();
@@ -71,8 +72,11 @@ test.describe("Responsive layout [AC15][AC5]", () => {
     await expect(open).toBeFocused();
 
     for (const [label, url, name] of [
-      ["DSA Preparation", "/student/dsa", "dsa"],
-      ["Interview Preparation", "/student/interview", "interview"],
+      ["DSA Practice", "/student/dsa", "dsa"],
+      ["Aptitude Practice", "/student/practice", "practice"],
+      ["Interview Prep", "/student/interview", "interview"],
+      ["Jobs & Drives", "/student/jobs", "jobs"],
+      ["My Applications", "/student/applications", "applications"],
       ["Learning Hub", "/student/learning", "learning"],
       ["My Progress", "/student/progress", "progress"],
     ]) {
@@ -87,7 +91,7 @@ test.describe("Responsive layout [AC15][AC5]", () => {
     await loginViaForm(page, DEMO.student.email);
     await expect(page).toHaveURL(/\/student\/dashboard$/);
     await navigateViaDrawer(page, "Resume Builder", "/student/resume");
-    await page.getByRole("button", { name: "New" }).click(); // local-only blank form; nothing is saved to the account
+    await page.getByRole("button", { name: "New", exact: true }).click(); // local-only blank form; nothing is saved to the account
     await page.getByRole("textbox", { name: /Full name/ }).fill("Mobile Tester");
     await page.getByRole("textbox", { name: /^Email/ }).fill("mobile@example.com");
     await page.getByRole("button", { name: "Add education" }).click();
@@ -110,6 +114,9 @@ test.describe("Responsive layout [AC15][AC5]", () => {
     await expectNoHorizontalOverflow(page, "user dashboard");
     await waitToastsGone(page);
     await shot(page, `${p}-user-dashboard`);
+    await navigateViaDrawer(page, "Jobs & Drives", "/user/jobs");
+    await expectNoHorizontalOverflow(page, "/user/jobs");
+    await shot(page, `${p}-user-jobs`);
     await navigateViaDrawer(page, "Career Resources", "/user/resources");
     await expectNoHorizontalOverflow(page, "/user/resources");
     await shot(page, `${p}-user-resources`);
@@ -124,7 +131,7 @@ test.describe("Responsive layout [AC15][AC5]", () => {
     await expectNoHorizontalOverflow(page, "admin dashboard");
     await waitToastsGone(page);
     await shot(page, `${p}-admin-dashboard`);
-    await navigateViaDrawer(page, "User Management", "/admin/users");
+    await navigateViaDrawer(page, "Users", "/admin/users");
     await expectNoHorizontalOverflow(page, "/admin/users");
     await shot(page, `${p}-admin-users`);
     await navigateViaDrawer(page, "Analytics", "/admin/analytics");

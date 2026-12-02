@@ -1,4 +1,4 @@
-import { DEMO, SIDEBAR, expect, loginViaForm, mainHeading, registerViaUI, shot, sidebar, test, toast, waitToastsGone } from "./helpers.js";
+import { DEMO, SIDEBAR, SIDEBAR_GROUPS, expect, sidebarText, loginViaForm, mainHeading, registerViaUI, shot, sidebar, test, toast, waitToastsGone } from "./helpers.js";
 
 test.describe("Authentication & role routing [AC2][AC3]", () => {
   for (const role of ["student", "user", "admin"]) {
@@ -6,8 +6,9 @@ test.describe("Authentication & role routing [AC2][AC3]", () => {
       await loginViaForm(page, DEMO[role].email);
       await expect(page).toHaveURL(new RegExp(`/${role}/dashboard$`));
       await expect(mainHeading(page)).toBeVisible();
-      const labels = SIDEBAR[role].map(([l]) => l);
-      await expect(sidebar(page).getByRole("link")).toHaveText(labels);
+      // grouped sidebar: exact links in order (a link may carry a live count badge) + group labels
+      await expect(sidebar(page).getByRole("link")).toHaveText(sidebarText(role));
+      for (const g of SIDEBAR_GROUPS[role]) await expect(sidebar(page).getByText(g, { exact: true })).toBeVisible();
       for (const [label, to] of SIDEBAR[role]) {
         await expect(sidebar(page).getByRole("link", { name: label, exact: true })).toHaveAttribute("href", to);
       }
@@ -37,13 +38,13 @@ test.describe("Authentication & role routing [AC2][AC3]", () => {
   test("[AC2][AC3] register a new student → student dashboard", async ({ page, monitor }) => {
     const acct = await registerViaUI(page, "student", "reg-student");
     await expect(mainHeading(page)).toContainText(`Welcome back, ${acct.name.split(" ")[0]}`);
-    await expect(sidebar(page).getByRole("link")).toHaveText(SIDEBAR.student.map(([l]) => l));
+    await expect(sidebar(page).getByRole("link")).toHaveText(sidebarText("student"));
     monitor.expectClean();
   });
 
   test("[AC2][AC3] register a new general user → user dashboard", async ({ page, monitor }) => {
     await registerViaUI(page, "user", "reg-user");
-    await expect(sidebar(page).getByRole("link")).toHaveText(SIDEBAR.user.map(([l]) => l));
+    await expect(sidebar(page).getByRole("link")).toHaveText(sidebarText("user"));
     monitor.expectClean();
   });
 
@@ -107,12 +108,12 @@ test.describe("Authentication & role routing [AC2][AC3]", () => {
     await loginViaForm(page, DEMO.user.email);
     await expect(page).toHaveURL(/\/user\/dashboard$/);
     const nav = sidebar(page);
-    for (const forbidden of ["DSA Preparation", "Interview Preparation", "Resume Builder", "Placement Preparation", "My Progress", "User Management", "Analytics"]) {
+    for (const forbidden of ["DSA Practice", "Aptitude Practice", "Interview Prep", "Resume Builder", "Placement Prep", "My Applications", "My Progress", "Users", "Analytics"]) {
       await expect(nav.getByRole("link", { name: forbidden })).toHaveCount(0);
     }
     // no student analytics charts on the user dashboard
     await expect(page.locator(".recharts-surface")).toHaveCount(0);
-    for (const url of ["/student/dsa", "/student/progress", "/admin/users", "/admin/analytics"]) {
+    for (const url of ["/student/dsa", "/student/progress", "/student/applications", "/student/practice", "/admin/users", "/admin/analytics", "/admin/jobs"]) {
       await page.goto(url);
       await expect(page, `visiting ${url}`).toHaveURL(/\/user\/dashboard$/);
     }

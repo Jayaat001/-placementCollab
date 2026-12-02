@@ -11,21 +11,29 @@ export const DEMO = {
   admin: { email: "admin@demo.dev", password: DEMO_PASSWORD, name: "Demo Admin" },
 };
 
-/** Exact sidebar lists from PRD §5.3–5.5 (label → path). */
+/** Exact sidebar lists (label → path), in display order, grouped as in navConfig (PRD §5.3–5.5 + v2). */
 export const SIDEBAR = {
   student: [
+    // Overview
     ["Dashboard", "/student/dashboard"],
-    ["My Profile", "/student/profile"],
-    ["DSA Preparation", "/student/dsa"],
-    ["Interview Preparation", "/student/interview"],
-    ["Resume Builder", "/student/resume"],
-    ["Placement Preparation", "/student/placement"],
-    ["Learning Hub", "/student/learning"],
     ["My Progress", "/student/progress"],
+    // Prepare
+    ["DSA Practice", "/student/dsa"],
+    ["Aptitude Practice", "/student/practice"],
+    ["Interview Prep", "/student/interview"],
+    ["Learning Hub", "/student/learning"],
+    // Placements
+    ["Jobs & Drives", "/student/jobs"],
+    ["My Applications", "/student/applications"],
+    ["Placement Prep", "/student/placement"],
+    ["Resume Builder", "/student/resume"],
+    // Account
+    ["My Profile", "/student/profile"],
     ["Settings", "/student/settings"],
   ],
   user: [
     ["Dashboard", "/user/dashboard"],
+    ["Jobs & Drives", "/user/jobs"],
     ["Career Resources", "/user/resources"],
     ["Learning Hub", "/user/learning"],
     ["Saved Resources", "/user/saved"],
@@ -33,17 +41,34 @@ export const SIDEBAR = {
     ["Settings", "/user/settings"],
   ],
   admin: [
-    ["Overview", "/admin/dashboard"],
-    ["User Management", "/admin/users"],
-    ["Student Management", "/admin/students"],
-    ["DSA Management", "/admin/dsa"],
-    ["Interview Management", "/admin/interview"],
-    ["Placement Resources", "/admin/placement"],
-    ["Learning Resources", "/admin/learning"],
+    ["Dashboard", "/admin/dashboard"],
     ["Analytics", "/admin/analytics"],
+    ["Users", "/admin/users"],
+    ["Students", "/admin/students"],
+    ["DSA Questions", "/admin/dsa"],
+    ["Interview Questions", "/admin/interview"],
+    ["Practice Tests", "/admin/practice"],
+    ["Learning Paths", "/admin/learning"],
+    ["Placement Resources", "/admin/placement"],
+    ["Jobs & Drives", "/admin/jobs"],
+    ["Applications", "/admin/applications"],
     ["Settings", "/admin/settings"],
   ],
 };
+
+/** Sidebar group labels per role, in order. */
+export const SIDEBAR_GROUPS = {
+  student: ["Overview", "Prepare", "Placements", "Account"],
+  user: ["Overview", "Explore", "Library", "Account"],
+  admin: ["Overview", "People", "Content", "Placements", "Account"],
+};
+
+const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/**
+ * Text matchers for the sidebar links. A link may end with a live count badge
+ * (e.g. "My Applications3"), so each label allows trailing digits / "99+".
+ */
+export const sidebarText = (role) => SIDEBAR[role].map(([l]) => new RegExp(`^${escapeRe(l)}(\\d+\\+?)?$`));
 
 export const RESULTS_DIR = path.resolve(process.cwd(), "e2e-results");
 export const SHOTS_DIR = path.join(RESULTS_DIR, "screenshots");

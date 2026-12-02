@@ -22,7 +22,9 @@ export const CHART = {
 export const STATUS_COLORS = {
   Saved: "#94A3B8",
   Applied: "#2554E8",
+  Shortlisted: "#0891B2",
   Interview: "#6D4FD8",
   Selected: "#059669",
   Rejected: "#E11D48",
+  Withdrawn: "#A8A29E",
 };

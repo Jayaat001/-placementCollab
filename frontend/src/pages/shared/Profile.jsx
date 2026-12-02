@@ -97,14 +97,14 @@ export default function Profile() {
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="My profile" title="Profile" description="Keep your details up to date — they help personalise your recommendations." />
+      <PageHeader eyebrow="Account" title="Profile" description="Keep your details up to date — they help personalise your recommendations." />
 
       <form onSubmit={onSubmit} noValidate className="grid gap-6 xl:grid-cols-[300px_1fr]">
         <section className="card-pad flex h-fit flex-col items-center text-center" aria-label="Profile photo">
           <Avatar user={user} size={96} />
           <p className="mt-3 font-semibold">{user?.name}</p>
           <p className="text-sm text-ink-subtle">{user?.email}</p>
-          <span className="badge mt-2 bg-lavender text-lavender-700">{ROLE_LABELS[user?.role]}</span>
+          <span className="badge mt-2 bg-lavender-50 text-lavender-700 ring-1 ring-inset ring-lavender-200">{ROLE_LABELS[user?.role]}</span>
           <input ref={fileRef} id="avatar-input" type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={onAvatar} />
           <button type="button" className="btn-secondary mt-4" onClick={() => fileRef.current?.click()} disabled={uploading}>
             {uploading ? <Spinner size={15} label="Uploading" /> : <Upload aria-hidden="true" size={15} />}

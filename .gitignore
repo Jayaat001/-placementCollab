@@ -1,3 +1,6 @@
 
 # Local debug scratch
 .dbg/
+
+# Archives (may contain .env or node_modules)
+*.zip

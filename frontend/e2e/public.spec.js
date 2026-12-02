@@ -5,11 +5,17 @@ test.describe("Public pages [AC1]", () => {
     await page.goto("/");
     await expect(page.getByRole("heading", { level: 1, name: /placement preparation, organised/i })).toBeVisible();
     await expect(page.getByRole("link", { name: /Get started free/i })).toBeVisible();
-    for (const f of ["DSA preparation", "Interview preparation", "Resume builder", "Placement preparation"]) {
+    // stats strip with real seed counts
+    for (const s of ["DSA topics", "Interview tracks", "Learning paths", "Practice tests", "Sample drives"]) {
+      await expect(page.getByLabel("Platform at a glance").getByText(s, { exact: true })).toBeVisible();
+    }
+    for (const f of ["DSA preparation", "Interview preparation", "Practice tests", "Jobs & drives", "Application tracker", "Resume builder", "Placement preparation", "Learning hub", "Progress analytics"]) {
       await expect(page.getByRole("heading", { name: f, exact: true })).toBeVisible();
     }
+    for (const r of ["Students", "General users", "Admins"]) await expect(page.getByRole("heading", { name: r, exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /four clear steps/i })).toBeVisible();
     const footer = page.getByRole("navigation", { name: "Footer" });
-    await expect(footer.getByRole("link")).toHaveText(["Home", "About", "Login", "Register"]);
+    await expect(footer.getByRole("link")).toHaveText(["Features", "How it works", "Who it's for", "Home", "About", "Login", "Register", "Reset password"]);
     await shot(page, "public-home");
     await page.getByRole("link", { name: /Get started free/i }).click();
     await expect(page).toHaveURL(/\/register$/);
@@ -27,6 +33,8 @@ test.describe("Public pages [AC1]", () => {
   test("[AC1] Login page renders form and demo account buttons", async ({ page, monitor }) => {
     await page.goto("/login");
     await expect(page.getByRole("heading", { level: 1, name: "Welcome back" })).toBeVisible();
+    // split-screen: brand panel with value props on desktop
+    await expect(page.getByRole("complementary", { name: "About CareerPath" })).toBeVisible();
     await expect(page.getByLabel("Email")).toBeVisible();
     await expect(page.getByLabel(/^Password/)).toBeVisible();
     for (const r of ["Student", "General user", "Admin"]) await expect(page.getByRole("button", { name: `Use ${r}` })).toBeVisible();

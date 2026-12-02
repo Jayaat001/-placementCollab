@@ -23,7 +23,7 @@ for (const role of ["student", "user"]) {
       await page.getByLabel("Graduation year").fill("2027");
       await page.getByLabel("College").fill("E2E College of Engineering");
       await page.getByLabel("Degree").fill("B.Tech CSE");
-      await page.getByLabel("About").fill("Profile edited by the E2E suite.");
+      await page.getByRole("textbox", { name: "About" }).fill("Profile edited by the E2E suite.");
       await page.getByRole("textbox", { name: "Skills" }).fill("Java, SQL");
       await page.getByRole("button", { name: "Add skill" }).click();
       await page.getByRole("textbox", { name: "Career interests" }).fill("Backend development");
@@ -42,7 +42,7 @@ for (const role of ["student", "user"]) {
       await expect(page.getByLabel("Graduation year")).toHaveValue("2027");
       await expect(page.getByLabel("College")).toHaveValue("E2E College of Engineering");
       await expect(page.getByLabel("Degree")).toHaveValue("B.Tech CSE");
-      await expect(page.getByLabel("About")).toHaveValue("Profile edited by the E2E suite.");
+      await expect(page.getByRole("textbox", { name: "About" })).toHaveValue("Profile edited by the E2E suite.");
       await expect(page.getByRole("button", { name: "Remove skill Java" })).toBeVisible();
       await expect(page.getByRole("button", { name: "Remove skill SQL" })).toBeVisible();
       await expect(page.getByRole("button", { name: "Remove interest Backend development" })).toBeVisible();

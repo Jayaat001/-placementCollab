@@ -18,7 +18,7 @@ export default function LearningHub() {
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="Learning hub" title="Programming learning paths" description="Follow a roadmap, read short notes, try the exercises and mark topics complete as you go." />
+      <PageHeader eyebrow={user?.role === "student" ? "Prepare" : "Explore"} title="Programming learning paths" description="Follow a roadmap, read short notes, try the exercises and mark topics complete as you go." />
       {paths.length === 0 ? (
         <EmptyState icon={BookOpen} title="No learning paths yet" />
       ) : (

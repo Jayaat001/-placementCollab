@@ -74,7 +74,7 @@ export default function MockInterview() {
       <Link to="/student/interview" className="link mb-4 inline-flex items-center gap-1 text-sm">
         <ArrowLeft aria-hidden="true" size={15} /> Back to questions
       </Link>
-      <PageHeader eyebrow="Mock interview" title="Mock interview practice" description="Answer each question out loud or on paper, reveal the model answer, then mark yourself honestly. There is no AI evaluation — this is self-paced practice." />
+      <PageHeader eyebrow="Interview prep" title="Mock interview practice" description="Answer each question out loud or on paper, reveal the model answer, then mark yourself honestly. There is no AI evaluation — this is self-paced practice." />
     </>
   );
 
@@ -118,7 +118,7 @@ export default function MockInterview() {
         {header}
         <section className="card-pad max-w-3xl space-y-5" aria-label="Mock interview summary">
           <div>
-            <h2 className="text-xl font-bold">Session complete</h2>
+            <h2 className="text-xl font-semibold tracking-tight">Session complete</h2>
             <p className="mt-1 text-ink-subtle">
               You felt confident on {got.length} of {questions.length} questions.
             </p>
@@ -159,7 +159,7 @@ export default function MockInterview() {
         </div>
         <h2 className="text-xl font-semibold leading-snug">{q.question}</h2>
         {revealed ? (
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+          <div className="rounded-xl border border-line bg-slate-50 p-4">
             <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-ink-subtle">Model answer</p>
             <p className="whitespace-pre-line text-sm text-ink">{q.answer}</p>
           </div>
@@ -169,7 +169,7 @@ export default function MockInterview() {
           </button>
         )}
         {revealed && (
-          <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-4">
+          <div className="flex flex-wrap gap-2 border-t border-line pt-4">
             <p className="w-full text-sm font-medium text-ink-muted">How did you do?</p>
             <button type="button" className="btn bg-emerald-600 text-white hover:bg-emerald-700" onClick={() => mark("got")}>
               <ThumbsUp aria-hidden="true" size={16} /> I got it

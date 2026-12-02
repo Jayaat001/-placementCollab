@@ -15,8 +15,8 @@ export default function InterviewManage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="Admin" title="Interview management" description="Manage interview categories and their question-and-answer cards." />
-      <Tabs label="Interview content" tabs={[{ value: "questions", label: "Questions" }, { value: "categories", label: "Categories" }]} value={tab} onChange={setTab} />
+      <PageHeader eyebrow="Content" title="Interview management" description="Manage interview categories and their question-and-answer cards." />
+      <Tabs variant="underline" label="Interview content" tabs={[{ value: "questions", label: "Questions" }, { value: "categories", label: "Categories" }]} value={tab} onChange={setTab} />
       {tab === "categories" ? (
         <CrudManager
           key="categories"

@@ -15,8 +15,8 @@ export default function DSAManage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="Admin" title="DSA management" description="Manage the 14 DSA topics and their practice questions." />
-      <Tabs label="DSA content" tabs={[{ value: "questions", label: "Questions" }, { value: "topics", label: "Topics" }]} value={tab} onChange={setTab} />
+      <PageHeader eyebrow="Content" title="DSA management" description="Manage the 14 DSA topics and their practice questions." />
+      <Tabs variant="underline" label="DSA content" tabs={[{ value: "questions", label: "Questions" }, { value: "topics", label: "Topics" }]} value={tab} onChange={setTab} />
       {tab === "topics" ? (
         <CrudManager
           key="topics"

@@ -85,7 +85,7 @@ export default function Interview() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Interview preparation"
+        eyebrow="Prepare"
         title="Interview questions"
         description="Expand a card to read the model answer, mark it complete once you can explain it confidently, and bookmark ones to revisit."
         actions={
@@ -98,7 +98,7 @@ export default function Interview() {
       <div className="grid gap-6 xl:grid-cols-[320px_1fr]">
         <aside className="card-pad h-fit space-y-4" aria-label="Category progress">
           <ProgressBar value={completed} max={total || 1} label={`Overall: ${completed} of ${total}`} />
-          <ul className="space-y-3 border-t border-slate-100 pt-4">
+          <ul className="space-y-3 border-t border-line pt-4">
             {categories.map((c) => (
               <li key={c._id}>
                 <button

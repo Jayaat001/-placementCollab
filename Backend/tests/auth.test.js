@@ -148,7 +148,8 @@ describe("unknown routes", () => {
 
   it("removed employer routes are gone", async () => {
     const { auth } = await loginAs("student");
-    for (const path of ["/api/jobs", "/api/applications", "/api/employer-dashboard"]) {
+    // /api/jobs is back in v2 as read-only sample listings (see jobs.test.js)
+    for (const path of ["/api/applications", "/api/employer-dashboard", "/api/jobs/applications"]) {
       const res = await api().get(path).set(auth);
       expect(res.status).toBe(404);
     }

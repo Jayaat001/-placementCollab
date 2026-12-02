@@ -11,6 +11,9 @@ router.use(AuthMiddleware);
 router.get("/topics", readers, c.listTopics);
 router.get("/questions", readers, c.listQuestions);
 router.get("/questions/:id", readers, c.getQuestion);
+router.get("/questions/:id/code", student, c.listCode);
+router.put("/questions/:id/code", student, c.saveCode);
+router.delete("/questions/:id/code/:language", student, c.deleteCode);
 router.get("/progress/summary", student, c.getSummary);
 router.put("/progress/:questionId", student, c.updateProgress);
 

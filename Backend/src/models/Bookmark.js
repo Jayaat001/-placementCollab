@@ -1,6 +1,6 @@
 const mongoose = require("mongoose");
 
-const RESOURCE_TYPES = ["dsa", "interview", "learning", "placement"];
+const RESOURCE_TYPES = ["dsa", "interview", "learning", "placement", "job"];
 
 const bookmarkSchema = new mongoose.Schema(
   {

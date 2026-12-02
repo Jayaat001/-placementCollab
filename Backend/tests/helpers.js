@@ -9,6 +9,8 @@ const InterviewQuestion = require("../src/models/InterviewQuestion");
 const LearningPath = require("../src/models/LearningPath");
 const LearningTopic = require("../src/models/LearningTopic");
 const PlacementResource = require("../src/models/PlacementResource");
+const Job = require("../src/models/Job");
+const PracticeSet = require("../src/models/PracticeSet");
 
 const api = () => request(app);
 
@@ -69,6 +71,42 @@ const makeLearningTopic = async (over = {}) => {
 const makeResource = (over = {}) =>
   PlacementResource.create({ companyName: `Company ${uniq()}`, role: "SDE", description: "d", category: "company", ...over });
 
+const DAY = 24 * 60 * 60 * 1000;
+
+// deadlineInDays < 0 makes a closed job
+const makeJob = ({ deadlineInDays = 10, ...over } = {}) =>
+  Job.create({
+    company: `Company ${uniq()}`,
+    title: "Software Engineer",
+    type: "Full-time",
+    location: "Bengaluru",
+    workMode: "On-site",
+    ctc: "₹6 LPA",
+    ctcLpa: 6,
+    openings: 3,
+    eligibility: { branches: ["CSE"], minCgpa: 7, batches: [2026] },
+    skills: ["JavaScript"],
+    description: "d",
+    responsibilities: ["r"],
+    rounds: ["Online test", "HR interview"],
+    deadline: new Date(Date.now() + deadlineInDays * DAY),
+    ...over,
+  });
+
+// Questions with known answers: answerIndex = i % options.length
+const practiceQuestions = (n = 4) =>
+  Array.from({ length: n }, (_, i) => ({
+    question: `Question ${i + 1}?`,
+    options: ["A", "B", "C", "D"],
+    answerIndex: i % 4,
+    explanation: `Because ${i + 1}`,
+  }));
+
+const makePracticeSet = (over = {}) => {
+  const id = uniq();
+  return PracticeSet.create({ title: `Set ${id}`, slug: `set-${id}`, category: "aptitude", difficulty: "Easy", durationMinutes: 10, questions: practiceQuestions(), ...over });
+};
+
 const validResume = (over = {}) => ({
   title: "My Resume",
   template: "modern",
@@ -93,5 +131,8 @@ module.exports = {
   makePath,
   makeLearningTopic,
   makeResource,
+  makeJob,
+  makePracticeSet,
+  practiceQuestions,
   validResume,
 };

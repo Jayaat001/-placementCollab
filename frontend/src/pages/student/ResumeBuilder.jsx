@@ -202,7 +202,7 @@ export default function ResumeBuilder() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Resume builder"
+        eyebrow="Placements"
         title="Build your resume"
         description="Your work is auto-saved as a draft in this browser. Save to your account to keep it, and export a PDF with your browser's print dialog."
         actions={

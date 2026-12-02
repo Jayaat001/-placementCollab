@@ -3,6 +3,7 @@ const DSAQuestion = require("../models/DSAQuestion");
 const InterviewQuestion = require("../models/InterviewQuestion");
 const LearningTopic = require("../models/LearningTopic");
 const PlacementResource = require("../models/PlacementResource");
+const Job = require("../models/Job");
 const { ok, fail } = require("../utils/response");
 const { isValidId, idOr404 } = require("../utils/helpers");
 
@@ -25,6 +26,10 @@ const RESOLVERS = {
   placement: {
     load: (ids) => PlacementResource.find({ _id: { $in: ids } }).lean(),
     describe: (d) => ({ title: d.companyName, subtitle: d.role }),
+  },
+  job: {
+    load: (ids) => Job.find({ _id: { $in: ids } }).lean(),
+    describe: (d) => ({ title: d.company, subtitle: d.title }),
   },
 };
 

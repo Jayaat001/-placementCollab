@@ -35,7 +35,7 @@ function TopicItem({ topic, index, onToggleComplete, busy, bookmarked, onBookmar
           {bookmarked ? <BookmarkCheck aria-hidden="true" size={18} /> : <Bookmark aria-hidden="true" size={18} />}
         </button>
       </div>
-      <div id={bodyId} hidden={!open} className="space-y-4 border-t border-slate-100 bg-slate-50/60 p-4 text-sm">
+      <div id={bodyId} hidden={!open} className="space-y-4 border-t border-line bg-slate-50/60 p-4 text-sm">
         {topic.notes && (
           <div>
             <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-ink-subtle">Notes</p>
@@ -130,7 +130,7 @@ export default function LearningPath() {
       <Link to={base} className="link inline-flex items-center gap-1 text-sm">
         <ArrowLeft aria-hidden="true" size={15} /> All learning paths
       </Link>
-      <PageHeader eyebrow="Learning path" title={path.language} description={path.overview} />
+      <PageHeader eyebrow="Learning hub" title={path.language} description={path.overview} />
       <div className="card-pad">
         <ProgressBar value={completed} max={topics.length || 1} label={`${completed} of ${topics.length} topics completed`} color="green" />
       </div>

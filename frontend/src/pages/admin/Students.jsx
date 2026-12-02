@@ -3,7 +3,6 @@ import { CheckCircle2, XCircle } from "lucide-react";
 import DataTable from "../../components/DataTable";
 import ErrorState from "../../components/ErrorState";
 import PageHeader from "../../components/PageHeader";
-import Pagination from "../../components/Pagination";
 import SearchBar from "../../components/SearchBar";
 import { toast } from "../../components/Toast";
 import useApi from "../../hooks/useApi";
@@ -67,17 +66,22 @@ export default function Students() {
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="Admin" title="Student management" description="Review student progress across modules and manage account status." />
-      <div className="max-w-md">
-        <SearchBar label="Search students by name or email" placeholder="Search students…" value={params.q} onSearch={(q) => setParams({ q, page: 1 })} />
+      <PageHeader eyebrow="People" title="Student management" description="Review student progress across modules and manage account status." />
+      <div className="card p-4">
+        <SearchBar className="max-w-md" label="Search students by name or email" placeholder="Search students…" value={params.q} onSearch={(q) => setParams({ q, page: 1 })} />
       </div>
       {query.error ? (
         <ErrorState message={query.error.message} onRetry={query.refetch} />
       ) : (
-        <>
-          <DataTable caption="Students" columns={columns} rows={query.data?.items || []} loading={query.loading && !query.data} emptyTitle="No students found" />
-          <Pagination page={meta.page || params.page} limit={meta.limit || LIMIT} total={meta.total || 0} onPageChange={(page) => setParams((p) => ({ ...p, page }))} />
-        </>
+        <DataTable
+          caption="Students"
+          columns={columns}
+          rows={query.data?.items || []}
+          loading={query.loading && !query.data}
+          emptyTitle="No students found"
+          emptyDescription="Students appear here once they register."
+          pagination={{ page: meta.page || params.page, limit: meta.limit || LIMIT, total: meta.total || 0, onPageChange: (page) => setParams((p) => ({ ...p, page })) }}
+        />
       )}
     </div>
   );

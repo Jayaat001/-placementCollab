@@ -71,7 +71,7 @@ export default function QuestionCard({
           )}
         </div>
       </div>
-      <div id={bodyId} hidden={!expanded} className="border-t border-slate-100 bg-slate-50/60 px-4 py-4 text-sm leading-relaxed text-ink-muted sm:px-5">
+      <div id={bodyId} hidden={!expanded} className="border-t border-line bg-slate-50/60 px-4 py-4 text-sm leading-relaxed text-ink-muted sm:px-5">
         {expanded && children}
       </div>
     </article>

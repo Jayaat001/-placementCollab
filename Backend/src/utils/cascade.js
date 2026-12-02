@@ -7,6 +7,8 @@ const PlacementApplication = require("../models/PlacementApplication");
 const Resume = require("../models/Resume");
 const StudentProfile = require("../models/StudentProfile");
 const Activity = require("../models/Activity");
+const PracticeAttempt = require("../models/PracticeAttempt");
+const CodeDraft = require("../models/CodeDraft");
 
 const deleteUserData = (userId) =>
   Promise.all([
@@ -18,10 +20,16 @@ const deleteUserData = (userId) =>
     Resume.deleteMany({ user: userId }),
     PlacementApplication.deleteMany({ user: userId }),
     Activity.deleteMany({ user: userId }),
+    PracticeAttempt.deleteMany({ user: userId }),
+    CodeDraft.deleteMany({ user: userId }),
   ]);
 
 const deleteDSAQuestionData = (id) =>
-  Promise.all([DSAProgress.deleteMany({ question: id }), Bookmark.deleteMany({ resourceType: "dsa", resourceId: id })]);
+  Promise.all([
+    DSAProgress.deleteMany({ question: id }),
+    Bookmark.deleteMany({ resourceType: "dsa", resourceId: id }),
+    CodeDraft.deleteMany({ question: id }),
+  ]);
 
 const deleteInterviewQuestionData = (id) =>
   Promise.all([InterviewProgress.deleteMany({ question: id }), Bookmark.deleteMany({ resourceType: "interview", resourceId: id })]);
@@ -35,10 +43,17 @@ const deletePlacementResourceData = (id) =>
     Bookmark.deleteMany({ resourceType: "placement", resourceId: id }),
   ]);
 
+const deleteJobData = (id) =>
+  Promise.all([PlacementApplication.deleteMany({ job: id }), Bookmark.deleteMany({ resourceType: "job", resourceId: id })]);
+
+const deletePracticeSetData = (id) => PracticeAttempt.deleteMany({ practiceSet: id });
+
 module.exports = {
   deleteUserData,
   deleteDSAQuestionData,
   deleteInterviewQuestionData,
   deleteLearningTopicData,
   deletePlacementResourceData,
+  deleteJobData,
+  deletePracticeSetData,
 };

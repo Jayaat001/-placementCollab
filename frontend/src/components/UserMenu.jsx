@@ -38,25 +38,28 @@ export default function UserMenu({ user, onLogout }) {
       <button
         ref={buttonRef}
         type="button"
-        className="flex items-center gap-2 rounded-full py-1 pl-1 pr-2 transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        className="flex items-center gap-2 rounded-full py-1 pl-1 pr-1.5 transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:pr-2"
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
         aria-label={`Account menu for ${user?.name || "user"}`}
         onClick={() => setOpen((o) => !o)}
       >
-        <Avatar user={user} size={34} />
-        <span className="hidden text-left leading-tight sm:block">
-          <span className="block max-w-[160px] truncate text-sm font-semibold text-ink">{user?.name}</span>
-          <span className="block text-xs text-ink-subtle">{ROLE_LABELS[user?.role] || user?.role}</span>
+        <Avatar user={user} size={32} ring={false} />
+        <span className="hidden text-left leading-tight md:block">
+          <span className="block max-w-[150px] truncate text-[13px] font-semibold text-ink">{user?.name}</span>
+          <span className="block text-[11.5px] text-ink-subtle">{ROLE_LABELS[user?.role] || user?.role}</span>
         </span>
-        <ChevronDown aria-hidden="true" size={16} className="text-ink-subtle" />
+        <ChevronDown aria-hidden="true" size={15} className={`hidden text-ink-faint transition-transform sm:block ${open ? "rotate-180" : ""}`} />
       </button>
       {open && (
-        <div id={menuId} role="menu" className="absolute right-0 z-30 mt-2 w-56 rounded-xl border border-slate-200 bg-white p-1.5 shadow-pop">
-          <div className="border-b border-slate-100 px-3 pb-2 pt-1">
-            <p className="truncate text-sm font-semibold text-ink">{user?.name}</p>
-            <p className="truncate text-xs text-ink-subtle">{user?.email}</p>
+        <div id={menuId} role="menu" className="absolute right-0 z-30 mt-2 w-60 animate-fade-up rounded-xl border border-line bg-white p-1.5 shadow-pop">
+          <div className="flex items-center gap-3 border-b border-line px-3 pb-3 pt-2">
+            <Avatar user={user} size={36} ring={false} />
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold text-ink">{user?.name}</p>
+              <p className="truncate text-xs text-ink-subtle">{user?.email}</p>
+            </div>
           </div>
           <div className="pt-1.5">
             {user?.role !== "admin" && (
@@ -67,7 +70,8 @@ export default function UserMenu({ user, onLogout }) {
             <Link role="menuitem" to={`${base}/settings`} className={itemCls} onClick={() => setOpen(false)}>
               <Settings aria-hidden="true" size={16} /> Settings
             </Link>
-            <button role="menuitem" type="button" className={`${itemCls} text-red-600 hover:text-red-700`} onClick={onLogout}>
+            <div className="my-1 border-t border-line" />
+            <button role="menuitem" type="button" className={`${itemCls} text-red-600 hover:bg-red-50 hover:text-red-700`} onClick={onLogout}>
               <LogOut aria-hidden="true" size={16} /> Log out
             </button>
           </div>

@@ -12,5 +12,6 @@ router.get("/applications", student, c.listApplications);
 router.post("/applications", student, c.createApplication);
 router.patch("/applications/:id", student, c.updateApplication);
 router.delete("/applications/:id", student, c.deleteApplication);
+router.get("/updates", student, c.listUpdates);
 
 module.exports = router;

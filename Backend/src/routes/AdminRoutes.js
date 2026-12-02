@@ -30,5 +30,10 @@ mountCrud("/interview/questions", c.interviewQuestions);
 mountCrud("/placement-resources", c.placementResources);
 mountCrud("/learning/paths", c.learningPaths);
 mountCrud("/learning/topics", c.learningTopics);
+router.get("/jobs/:id/applicants", c.jobApplicants);
+router.get("/applications", c.listApplications);
+router.patch("/applications/:id", c.updateApplication);
+mountCrud("/jobs", c.jobs);
+mountCrud("/practice/sets", c.practiceSets);
 
 module.exports = router;
